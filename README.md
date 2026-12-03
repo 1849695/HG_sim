@@ -39,6 +39,12 @@ Gioco di sopravvivenza **narrativo e interattivo** per serate tra amici. Ventiqu
 npm install
 ```
 
+4. Facoltativo ma consigliato: scarica la **voce narrante italiana gratuita** (circa 65 MB, una volta sola):
+
+```bash
+npm run voce
+```
+
 ## Avvio
 
 ```bash
@@ -61,13 +67,24 @@ La musica parte al primo clic sulla pagina (i browser non permettono l'audio aut
 
 ### Voce narrante
 
-Lo schermo principale legge ad alta voce ogni frase della cronaca e, all'apertura di ogni resoconto, fa un riassunto brevissimo della fase (chi è caduto, alleanze, quanti restano). Mentre parla, la musica si abbassa. Usa le voci italiane già installate nel computer, senza servizi esterni:
+Lo schermo principale legge ad alta voce ogni frase della cronaca e, all'apertura di ogni resoconto, fa un riassunto brevissimo della fase (chi è caduto, alleanze, quanti restano). Mentre parla, la musica si abbassa.
+
+#### Voce Piper (gratuita, offline, consigliata)
+
+`npm run voce` scarica **Paola**, una voce italiana di [Piper](https://github.com/rhasspy/piper) che gira interamente sul tuo computer: è gratuita, non serve nessun account e funziona anche senza internet. Viene eseguita dal pacchetto `sherpa-onnx-node`, installato da `npm install`. All'avvio il terminale scrive "Voce narrante: Paola (Piper, offline)".
+
+- Voce maschile (qualità più bassa): `npm run voce -- riccardo`. Con più voci installate, scegli quale usare con `PIPER_VOICE=riccardo` nel file `.env`.
+- I file della voce stanno nella cartella `voices/`, che non viene caricata su GitHub.
+
+#### Voci del sistema (senza installare niente)
+
+Se non scarichi la voce Piper, il gioco usa le voci italiane già installate nel computer:
 
 - **Mac**: per una voce più naturale, scarica una voce italiana "Premium" o "Avanzata" (Impostazioni di Sistema → Accessibilità → Contenuti letti ad alta voce → Voce di sistema → Gestisci voci). Il gioco la sceglie da solo.
 - **Windows**: Impostazioni → Ora e lingua → Voce → aggiungi una voce italiana.
 - In **Chrome** è disponibile anche "Google italiano" (richiede internet).
 
-#### Voce più naturale con Fish Audio (facoltativa, a pagamento)
+#### Fish Audio (online, a pagamento, facoltativa)
 
 Se vuoi una voce narrante di qualità quasi umana puoi collegare [Fish Audio](https://fish.audio), un servizio di sintesi vocale online:
 
@@ -80,7 +97,9 @@ Costi indicativi (listino Fish Audio, dicembre 2026): il modello `s3-pro` costa 
 
 La chiave resta nel file `.env` sul tuo computer: non viene mai mandata ai telefoni né caricata su GitHub. Se manca, se finisce il credito o se manca internet, il gioco passa da solo alla voce del browser.
 
-Nella lobby il menu **Voce** permette di scegliere la voce (Fish Audio o una del sistema) o spegnerla; durante la partita il pulsante **🗣** la accende e la spegne. Con la voce attiva ogni frase resta sullo schermo finché non è stata letta.
+Se ci sono sia la voce Piper sia la chiave Fish Audio, vince Piper; metti `VOCE=fish` nel file `.env` per usare Fish Audio.
+
+Nella lobby il menu **Voce** permette di scegliere la voce (Piper o Fish Audio, oppure una del sistema) o spegnerla; durante la partita il pulsante **🗣** la accende e la spegne. Con la voce attiva ogni frase resta sullo schermo finché non è stata letta.
 
 ### Usare la tua musica
 
@@ -132,7 +151,7 @@ Il design del gioco è in [docs/DESIGN.md](docs/DESIGN.md); la guida tecnica (an
 Codice: MIT, vedi [LICENSE](LICENSE).
 
 - **Musica ed effetti sonori**: generati in tempo reale dal browser (Web Audio), nessun file audio esterno.
-- **Voce narrante**: sintesi vocale del browser (Web Speech API) con le voci del sistema operativo.
+- **Voce narrante**: [Piper](https://github.com/rhasspy/piper) tramite [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), voce italiana "paola" dal dataset [Voice-Dataset-Italian](https://huggingface.co/datasets/paolapersico1/Voice-Dataset-Italian); in alternativa la sintesi vocale del browser (Web Speech API).
 - **Font**: Cinzel e Inter (SIL Open Font License), tramite Fontsource.
 - **Avatar illustrati** generati con [DiceBear](https://www.dicebear.com) (MIT). Stili e autori:
   - Avventura: "Adventurer" di Lisa Wischofsky, CC BY 4.0

@@ -1,6 +1,8 @@
-// Voce narrante di qualità con Fish Audio (facoltativa).
-// Se nel file .env c'è FISH_API_KEY, lo schermo principale chiede qui l'audio di ogni frase;
-// altrimenti usa la sintesi vocale del browser. La chiave resta sul server e non arriva mai ai client.
+// Voce narrante generata dal server (facoltativa). Due motori, in quest'ordine:
+// 1. Piper (gratuito, offline, sul tuo computer): attivo se c'è una voce nella cartella voices/
+//    (si scarica con "npm run voce") e il pacchetto sherpa-onnx-node è installato.
+// 2. Fish Audio (online, a pagamento): attivo se nel file .env c'è FISH_API_KEY.
+// Senza nessuno dei due lo schermo principale usa la sintesi vocale del browser.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -22,8 +24,55 @@ export function loadEnv(file) {
 const API = process.env.FISH_API_URL || 'https://api.fish.audio/v1/tts'; // sostituibile solo per i test
 const MAX_CACHE = 400; // frasi tenute in memoria (le frasi fisse, come il gong, si ripetono)
 
-export function createTts(root) {
+// WAV 16 bit mono da campioni float
+function wav(samples, rate) {
+  const buf = Buffer.alloc(44 + samples.length * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + samples.length * 2, 4); buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34);
+  buf.write('data', 36); buf.writeUInt32LE(samples.length * 2, 40);
+  for (let i = 0; i < samples.length; i++) buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), 44 + i * 2);
+  return buf;
+}
+
+// cerca una voce Piper in voices/ e prova a caricarla; null se manca qualcosa
+async function loadPiper(root) {
+  const dir = path.join(root, 'voices');
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => n.startsWith('vits-piper-')); } catch { return null; }
+  if (!names.length) return null;
+  const want = process.env.PIPER_VOICE?.trim();
+  const name = names.find((n) => want && n.includes(want)) || names.find((n) => n.includes('paola')) || names[0];
+  const d = path.join(dir, name);
+  const model = fs.readdirSync(d).find((f) => f.endsWith('.onnx'));
+  if (!model) return null;
+  let sherpa;
+  try { sherpa = (await import('sherpa-onnx-node')).default; } catch {
+    console.warn('  Voce Piper trovata ma manca il pacchetto sherpa-onnx-node: lancia di nuovo "npm install".');
+    return null;
+  }
+  try {
+    const tts = new sherpa.OfflineTts({
+      model: { vits: { model: path.join(d, model), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data') }, numThreads: 2, provider: 'cpu' },
+      maxNumSentences: 1,
+    });
+    const label = name.replace('vits-piper-', '').replace(/^[a-z]{2}_[A-Z]{2}-/, '').replace(/-(x_low|low|medium|high)$/, '');
+    return {
+      label: `${label[0].toUpperCase()}${label.slice(1)} (Piper, offline)`,
+      async synth(text, speed) {
+        const a = tts.generateAsync ? await tts.generateAsync({ text, sid: 0, speed }) : tts.generate({ text, sid: 0, speed });
+        return wav(a.samples, a.sampleRate);
+      },
+    };
+  } catch (e) {
+    console.warn(`  Voce Piper non caricata (${e.message}).`);
+    return null;
+  }
+}
+
+export async function createTts(root) {
   loadEnv(path.join(root, '.env'));
+  const piper = process.env.VOCE === 'fish' || process.env.VOCE === 'browser' ? null : await loadPiper(root);
   const key = process.env.FISH_API_KEY?.trim();
   const voice = process.env.FISH_VOICE_ID?.trim() || null;
   const model = process.env.FISH_MODEL?.trim() || 's3-pro';
@@ -33,7 +82,12 @@ export function createTts(root) {
   let failures = 0;
   let lastError = null;
 
+  const engine = piper ? 'piper' : key && process.env.VOCE !== 'browser' ? 'fish' : null;
+  const label = piper ? piper.label : engine === 'fish' ? 'Fish Audio (online)' : null;
+  const mime = piper ? 'audio/wav' : 'audio/mpeg';
+
   async function synth(text, speed) {
+    if (piper) return piper.synth(text, speed);
     const res = await fetch(API, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', model },
@@ -59,7 +113,7 @@ export function createTts(root) {
 
   function get(text, speed = 1) {
     const s = Math.min(1.5, Math.max(0.7, Number(speed) || 1));
-    const h = crypto.createHash('sha1').update(`${model}|${voice}|${s}|${text}`).digest('hex');
+    const h = crypto.createHash('sha1').update(`${engine}|${model}|${voice}|${s}|${text}`).digest('hex');
     if (cache.has(h)) {
       const buf = cache.get(h);
       cache.delete(h);
@@ -68,7 +122,7 @@ export function createTts(root) {
     }
     if (pending.has(h)) return pending.get(h);
     const p = synth(text, s).then((buf) => {
-      chars += Buffer.byteLength(text);
+      if (engine === 'fish') chars += Buffer.byteLength(text);
       failures = 0;
       cache.set(h, buf);
       while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
@@ -76,37 +130,40 @@ export function createTts(root) {
     }).catch((e) => {
       failures++;
       lastError = e.message;
-      console.warn(`Voce Fish Audio non disponibile (${e.message}): si usa la voce del browser.`);
+      console.warn(`Voce ${label} non disponibile (${e.message}): si usa la voce del browser.`);
       throw e;
     }).finally(() => pending.delete(h));
     pending.set(h, p);
     return p;
   }
 
+  // la voce a pagamento serve solo lo schermo aperto su questo computer, per non consumare credito
+  // (FISH_ALLOW_LAN=1 la apre anche agli altri dispositivi della rete); Piper è gratis e serve tutti
+  const allowed = (req) => engine === 'piper' || process.env.FISH_ALLOW_LAN === '1' || /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
+
   return {
-    enabled: !!key,
-    status: () => ({ fish: !!key, model, voice: !!voice, bytes: chars, lastError }),
-    // collega le rotte all'app Express
-    // per non consumare credito, la voce a pagamento serve solo lo schermo aperto su questo computer
-    // (FISH_ALLOW_LAN=1 la apre anche agli altri dispositivi della rete)
+    engine,
     mount(app) {
-      const allowed = (req) => process.env.FISH_ALLOW_LAN === '1' || /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
-      app.get('/api/tts/status', (req, res) => res.json({ fish: !!key && allowed(req), model, voice: !!voice, lastError }));
+      app.get('/api/tts/status', (req, res) => {
+        const ok = !!engine && allowed(req);
+        res.json({ engine: ok ? engine : null, label: ok ? label : null, lastError });
+      });
       app.post('/api/tts', express.json({ limit: '8kb' }), async (req, res) => {
-        if (!key || !allowed(req)) return res.status(404).json({ error: 'Fish Audio non configurato' });
+        if (!engine || !allowed(req)) return res.status(404).json({ error: 'voce del server non configurata' });
         const text = String(req.body?.text || '').slice(0, 600).trim();
         if (!text) return res.status(400).json({ error: 'testo vuoto' });
         try {
           const buf = await get(text, req.body?.speed);
-          res.set('Content-Type', 'audio/mpeg').set('Cache-Control', 'no-store').send(buf);
+          res.set('Content-Type', mime).set('Cache-Control', 'no-store').send(buf);
         } catch (e) {
           res.status(502).json({ error: e.message });
         }
       });
     },
     log() {
-      if (key) console.log(`  Voce narrante: Fish Audio (modello ${model}${voice ? '' : ', voce predefinita: imposta FISH_VOICE_ID per una voce italiana'})`);
-      else console.log('  Voce narrante: voce del browser (per Fish Audio vedi .env.example)');
+      if (engine === 'piper') console.log(`  Voce narrante: ${label}`);
+      else if (engine === 'fish') console.log(`  Voce narrante: Fish Audio (modello ${model}${voice ? '' : ', voce predefinita: imposta FISH_VOICE_ID per una voce italiana'})`);
+      else console.log('  Voce narrante: voce del browser (per una voce migliore e gratuita: npm run voce)');
     },
     get failures() { return failures; },
   };

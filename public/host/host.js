@@ -549,7 +549,7 @@ function fillVoices() {
   const list = narrator.voices();
   if (!narrator.fish && (!narrator.supported || !list.length)) { sel.closest('label').style.display = 'none'; return; }
   sel.closest('label').style.display = '';
-  sel.innerHTML = `<option value="off">nessuna</option>${narrator.fish ? '<option value="fish">Fish Audio (online)</option>' : ''}${list.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/\s*\(.*\)$/, ''))}</option>`).join('')}`;
+  sel.innerHTML = `<option value="off">nessuna</option>${narrator.fish ? `<option value="fish">${esc(narrator.serverLabel)}</option>` : ''}${list.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/\s*\(.*\)$/, ''))}</option>`).join('')}`;
   sel.value = !narrator.enabled ? 'off' : narrator.useFish ? 'fish' : narrator.voice?.name || 'off';
   updateVoiceButton();
 }

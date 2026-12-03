@@ -4,3 +4,4 @@ node_modules/
 .env
 music/*
 !music/LEGGIMI.md
+voices/

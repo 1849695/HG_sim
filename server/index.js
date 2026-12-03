@@ -51,8 +51,8 @@ const app = express();
 app.use('/fonts', express.static(path.join(ROOT, 'node_modules/@fontsource')));
 app.use(express.static(path.join(ROOT, 'public')));
 
-// voce narrante Fish Audio (solo se configurata nel file .env)
-const tts = createTts(ROOT);
+// voce narrante generata dal server: Piper (gratis, offline) o Fish Audio (facoltativi)
+const tts = await createTts(ROOT);
 tts.mount(app);
 
 // musica personale: file nella cartella music/ con il nome dell'atmosfera (es. notte.mp3)

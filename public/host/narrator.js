@@ -1,6 +1,6 @@
 // Voce narrante: legge la cronaca ad alta voce.
-// Se il server ha una chiave Fish Audio (file .env) usa quella voce, molto più naturale;
-// altrimenti, o se il servizio non risponde, usa la sintesi vocale del browser (Web Speech API)
+// Se il server genera una voce (Piper offline con "npm run voce", oppure Fish Audio con la chiave nel .env)
+// usa quella, molto più naturale; altrimenti, o se non risponde, usa la sintesi vocale del browser (Web Speech API)
 // con le voci italiane installate nel sistema (su Mac "Alice", "Federica", "Luca"; in Chrome "Google italiano").
 
 // voci preferite, dalla migliore: le versioni "Premium"/"Enhanced" del Mac suonano molto più naturali
@@ -13,12 +13,13 @@ export class Narrator {
     this.voice = null;
     this.current = null; // l'enunciato in corso (tenuto in memoria: Chrome lo interrompe se viene raccolto)
     this.onSpeaking = () => {};
-    this.fish = false; // voce Fish Audio disponibile sul server
+    this.fish = false; // voce generata dal server disponibile (Piper o Fish Audio)
+    this.serverLabel = '';
     this.fishErrors = 0;
     this.clips = new Map(); // testo -> Promise<url audio> (frasi preparate in anticipo)
     this.onChange = () => {};
     try { if (localStorage.getItem('arena-voice') === 'off') this.enabled = false; } catch { /* niente */ }
-    fetch('/api/tts/status').then((r) => r.json()).then((s) => { this.fish = !!s.fish; this.pickVoice(); this.onChange(); }).catch(() => {});
+    fetch('/api/tts/status').then((r) => r.json()).then((s) => { this.fish = !!s.engine; this.serverLabel = s.label || ''; this.pickVoice(); this.onChange(); }).catch(() => {});
     if (!this.supported) return;
     this.pickVoice();
     speechSynthesis.addEventListener?.('voiceschanged', () => this.pickVoice());
