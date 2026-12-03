@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arena · Schermo principale</title>
+  <link rel="stylesheet" href="/shared/fonts.css">
+  <link rel="stylesheet" href="host.css">
+</head>
+<body data-phase="connecting">
+  <div class="backdrop"><div class="embers"></div><div class="grain"></div></div>
+
+  <!-- LOBBY -->
+  <section id="lobby" class="screen">
+    <header class="brand">
+      <div class="eyebrow">La nazione di Velaria presenta</div>
+      <h1>Arena</h1>
+      <div class="subtitle">I Giochi dei Ventiquattro</div>
+    </header>
+
+    <div class="lobby-body">
+      <div class="join-card">
+        <div class="qr-frame"><img id="qr" alt="QR per entrare in partita"></div>
+        <div class="join-text">
+          <div class="join-title">Inquadra con il telefono</div>
+          <div class="join-hint">Stessa rete Wi-Fi di questo computer</div>
+          <div class="join-url" id="join-url"></div>
+        </div>
+        <div class="humans-count"><span id="humans-count">0</span><small> / 12 giocatori</small></div>
+      </div>
+
+      <div class="roster-panel">
+        <div class="panel-head">
+          <h2>I Settori</h2>
+          <div class="tribute-count"><span id="tribute-count">0</span> / 24 tributi</div>
+        </div>
+        <div id="sectors" class="sectors"></div>
+      </div>
+    </div>
+
+    <footer class="lobby-controls">
+      <form id="add-bot" class="add-bot" autocomplete="off">
+        <input name="name" placeholder="Nome" maxlength="20">
+        <input name="surname" placeholder="Cognome" maxlength="24">
+        <button class="btn ghost" type="submit">Aggiungi tributo</button>
+      </form>
+      <button class="btn ghost" id="fill">Riempi con tributi casuali</button>
+      <button class="btn ghost" id="random-sectors">Settori casuali</button>
+      <label class="setting">Turno
+        <select id="action-seconds">
+          <option value="45">45 s</option><option value="60">1 min</option><option value="90">1 min 30</option><option value="120">2 min</option><option value="180">3 min</option>
+        </select>
+      </label>
+      <label class="setting">Scontro
+        <select id="clash-seconds">
+          <option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="45">45 s</option>
+        </select>
+      </label>
+      <button class="btn gold" id="start">Inizia i Giochi</button>
+    </footer>
+  </section>
+
+  <!-- PARTITA -->
+  <section id="arena" class="screen">
+    <header class="hud">
+      <div class="hud-left">
+        <div class="phase-title" id="phase-title">Giorno 1</div>
+        <div class="phase-sub" id="phase-sub"></div>
+      </div>
+      <div class="hud-center" id="hud-status"></div>
+      <div class="hud-right">
+        <div class="alive"><span id="alive-count">24</span><small>in vita</small></div>
+        <div class="timer" id="timer">
+          <svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="timer-bar" cx="60" cy="60" r="52"/></svg>
+          <span id="timer-text">--</span>
+        </div>
+        <div class="hud-buttons">
+          <button class="icon-btn" id="btn-audio" title="Audio">♪</button>
+          <button class="icon-btn" id="btn-skip" title="Salta / avanti">»</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="stage">
+      <div class="map-wrap">
+        <svg id="map"></svg>
+        <div id="map-overlay" class="map-overlay"></div>
+      </div>
+      <aside class="side">
+        <div class="chronicle">
+          <div class="chron-head">Cronaca</div>
+          <div id="current" class="current"></div>
+          <div id="feed" class="feed"></div>
+        </div>
+        <div id="roster" class="roster"></div>
+      </aside>
+    </div>
+
+    <div id="memorial" class="memorial"></div>
+  </section>
+
+  <!-- FINE -->
+  <section id="ended" class="screen">
+    <div class="winner-card" id="winner"></div>
+    <div class="ranking" id="ranking"></div>
+    <button class="btn gold" id="new-game">Nuova partita</button>
+  </section>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="host.js"></script>
+</body>
+</html>

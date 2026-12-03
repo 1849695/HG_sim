@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#06080c">
+  <title>Arena · Tributo</title>
+  <link rel="stylesheet" href="/shared/fonts.css">
+  <link rel="stylesheet" href="play.css">
+</head>
+<body>
+  <main id="app">
+    <div class="screen" id="s-loading"><div class="center"><div class="logo">Arena</div><p class="muted">Connessione…</p></div></div>
+
+    <div class="screen" id="s-join">
+      <div class="logo">Arena</div>
+      <p class="tagline">I Giochi dei Ventiquattro</p>
+      <form id="join-form" class="card" autocomplete="off">
+        <label>Nome<input name="name" maxlength="20" required autocapitalize="words"></label>
+        <label>Cognome<input name="surname" maxlength="24" required autocapitalize="words"></label>
+        <button class="btn gold" type="submit">Entra nell'arena</button>
+      </form>
+      <p class="muted small center-text">Il tuo nome comparirà sullo schermo grande.</p>
+    </div>
+
+    <div class="screen" id="s-stats">
+      <div class="me-head" id="stats-head"></div>
+      <div class="card">
+        <h2>Le tue doti</h2>
+        <p class="muted small">Distribuisci <b id="points-total"></b> punti. Ogni dote va da 1 a 5.</p>
+        <div id="stat-rows"></div>
+        <div class="points-left">Punti rimasti: <b id="points-left">0</b></div>
+        <button class="btn gold" id="stats-confirm">Conferma</button>
+        <p class="ready-note" id="ready-note">Pronto. Aspetta che lo schermo principale avvii i Giochi.</p>
+      </div>
+      <div class="card hints">
+        <div><b>Forza</b> vinci gli scontri corpo a corpo.</div>
+        <div><b>Agilità</b> fuggi, insegui, schivi i pericoli.</div>
+        <div><b>Ingegno</b> trovi cibo e oggetti, scampi alle trappole.</div>
+        <div><b>Furtività</b> ti nascondi e passi inosservato.</div>
+      </div>
+    </div>
+
+    <div class="screen" id="s-game">
+      <header class="topbar">
+        <div><div class="phase" id="g-phase"></div><div class="muted small" id="g-zone"></div></div>
+        <div class="timer" id="g-timer">--</div>
+      </header>
+      <div class="status card" id="g-status"></div>
+      <div id="g-main"></div>
+      <details class="card report" id="g-report"><summary>Cosa ti è successo</summary><div id="g-report-body"></div></details>
+    </div>
+
+    <div class="screen" id="s-clash">
+      <div class="clash-top">
+        <div class="timer big" id="c-timer">--</div>
+        <div class="clash-eyebrow">Faccia a faccia</div>
+        <div class="opp" id="c-opp"></div>
+      </div>
+      <div class="clash-buttons" id="c-buttons">
+        <button class="cbtn attack" data-c="attacca"><span>Attacca</span><small>Conta la Forza e l'arma</small></button>
+        <button class="cbtn flee" data-c="fuggi"><span>Fuggi</span><small>Conta l'Agilità</small></button>
+        <button class="cbtn ally" data-c="alleanza"><span>Proponi alleanza</span><small>Solo se lo vuole anche l'altro</small></button>
+      </div>
+      <div class="clash-wait" id="c-wait"></div>
+    </div>
+
+    <div class="screen" id="s-dead">
+      <div class="dead-head">
+        <div class="cannon">✕</div>
+        <h1>Sei caduto</h1>
+        <p class="muted" id="d-place"></p>
+      </div>
+      <div class="card" id="d-sponsor"></div>
+    </div>
+
+    <div class="screen" id="s-ended">
+      <div class="center">
+        <div class="muted small caps">I Giochi sono finiti</div>
+        <h1 class="winner" id="e-winner"></h1>
+        <p id="e-me" class="muted"></p>
+      </div>
+    </div>
+  </main>
+  <div id="toast" class="toast"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="play.js"></script>
+</body>
+</html>

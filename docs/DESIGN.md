@@ -1,0 +1,101 @@
+# Arena: documento di design
+
+Gioco di sopravvivenza narrativo per **24 tributi**, ispirato ai simulatori "battle royale" testuali, ma con giocatori veri che decidono dal telefono e una regia visiva sullo schermo grande. Ambientazione, nomi e testi sono **originali**: niente personaggi, luoghi o frasi presi da libri o film.
+
+Stato: prototipo giocabile (v0.1). Le voci segnate con **[da decidere]** sono ipotesi aperte.
+
+---
+
+## 1. Esperienza in una frase
+
+Un gruppo di amici nella stessa stanza: il computer collegato alla TV mostra l'arena, ognuno sceglie in segreto sul proprio telefono, e poi tutti guardano insieme il racconto di cosa è successo.
+
+## 2. Ruoli e dispositivi
+
+| Dispositivo | Pagina | Cosa fa |
+|---|---|---|
+| Computer "main" (meglio se collegato alla TV) | `/host/` | Crea la partita, mostra QR, mappa, cronaca, memoriale, classifica |
+| Telefono di ogni giocatore | `/play/` | Nome e cognome, doti, scelte segrete, scontri, sponsor da eliminato |
+
+Tutti sulla **stessa rete Wi-Fi**. Il server gira sul computer main (`npm start`), non serve internet.
+
+## 3. Mondo
+
+- **Velaria**: la nazione. 12 **Settori**, ognuno con un'industria e un motto (Fonderie, Vetrerie, Saline, Frutteti, Cave di Marmo, Telai, Porti, Torri del Vento, Miniere di Rame, Pascoli, Archivi, Paludi). 2 tributi per settore = 24.
+- **L'Arena**: un cerchio con al centro **il Monolite** (deposito di armi e provviste), un anello interno di 6 zone e un anello esterno di 6 zone, ognuna con un bioma (bosco, fiume, rovine, prati, canneto, grotte, foresta, lago, picchi, palude, canyon, ghiacciaio).
+- Ogni zona ha valori di **cibo**, **copertura** e **pericolo** (0-3) che influenzano ricerca, fughe e incontri.
+
+## 4. Tributi
+
+- Sempre **24**. Da **1 a 12 giocatori veri**; i posti mancanti li riempie il main (nomi a mano) o il gioco (nomi casuali originali).
+- **Settore**: assegnato automaticamente, modificabile dal main (se il settore è pieno i due tributi si scambiano).
+- **4 doti**, 10 punti da distribuire, ognuna da 1 a 5:
+  - **Forza**: potenza negli scontri.
+  - **Agilità**: fughe, inseguimenti, schivare i pericoli.
+  - **Ingegno**: trovare cibo e oggetti, scampare agli eventi.
+  - **Furtività**: nascondersi, evitare incontri.
+- Stato: **Salute** (0-100), **Energia** (0-100, cala ogni turno; a zero si perde salute), oggetti (1 arma, kit medici, razioni), alleati, eliminazioni.
+
+## 5. Ciclo di gioco
+
+Ogni giorno ha due fasi: **Giorno** e **Notte**. Ogni fase:
+
+1. **Fase decisionale** (simultanea, segreta): ogni giocatore vivo sceglie sul telefono. Timer configurabile (default 2 minuti) che **si interrompe appena tutti hanno scelto**. Chi non risponde riceve una scelta automatica coerente con le sue doti.
+2. **Risoluzione**: movimenti, zone che si sigillano, ricerca, riposo, eventi dell'arena, incontri.
+3. **Round di scontro** (solo se un giocatore vero incontra qualcuno): entrambi scelgono in contemporanea **Attacca / Fuggi / Proponi alleanza** (default 30 s).
+4. **Cronaca**: lo schermo grande racconta gli eventi uno alla volta, la mappa si aggiorna, i caduti scompaiono con un colpo di cannone. A fine notte, il **memoriale** mostra i caduti del giorno.
+
+### Azioni disponibili
+
+| Fase | Azioni |
+|---|---|
+| Giorno 1 (bagno di sangue) | Corri al Monolite (bottino migliore, molti scontri) · Arraffa ai margini (poco bottino, poco rischio) · Fuggi subito (scegli la zona) |
+| Fasi normali | Spostati (zona adiacente) · Cerca risorse · Nasconditi e riposa · Vai a caccia |
+| Richiamo finale | Vai a caccia · Nasconditi |
+
+### Esito degli scontri
+
+| A \ B | Attacca | Fuggi | Alleanza |
+|---|---|---|---|
+| **Attacca** | combattimento | inseguimento (Agilità vs Agilità) | tradimento: B colto di sorpresa |
+| **Fuggi** | inseguimento | si separano | nessun patto |
+| **Alleanza** | tradimento | nessun patto | **alleanza** |
+
+Combattimento: Forza×2 + Agilità + arma + salute/25 + alleati vicini + dado. La differenza decide danni e morte; una vittoria schiacciante è letale.
+
+### Ritmo e fine
+
+- Dal Giorno 2, ogni giorno **2 zone vengono sigillate al tramonto** (prima l'anello esterno). Sono annunciate durante la fase decisionale, così i giocatori possono allontanarsi. Chi resta dentro subisce il gas e viene spinto fuori.
+- **Eventi dell'arena** (35% per fase dal Giorno 2): nebbia acida, branco, frana, sciame.
+- **Richiamo finale**: quando restano 5 tributi o al Giorno 6, tutti vengono portati al Monolite, le alleanze si spezzano e gli scontri diventano quasi certi.
+- Vince l'ultimo in vita. Una partita dura in media **7 giorni (14 fasi)**: con turni da 2 minuti, circa 45-60 minuti.
+
+## 6. Eliminati come sponsor
+
+Un giocatore vero eliminato resta coinvolto: **una volta al giorno** può mandare un regalo (kit medico, razioni, arma) a un tributo vivo. Arriva all'inizio del turno successivo con un drone e compare nella cronaca.
+
+## 7. Schermo principale (estetica)
+
+- Tono: notturno, cinematografico. Oro brunito su nero, braci rosse, grana leggera. Font: Cinzel (titoli) e Inter (testo), serviti in locale.
+- **Lobby**: titolo grande, QR luminoso, 12 card dei settori con i due slot.
+- **Arena**: mappa SVG con texture per bioma, campo di forza animato, Monolite che pulsa; notte con filtro blu; zone sigillate a strisce rosse; zone in chiusura con bordo tratteggiato animato.
+- **Pedine**: giocatori veri con colore acceso, alone e iniziale; tributi automatici grigi.
+- **Cronaca** a destra: evento corrente grande, storico sotto; nomi dei giocatori nel loro colore.
+- **Memoriale** a schermo intero con i ritratti dei caduti, uno per rintocco.
+- Audio sintetizzato (gong, cannone, ticchettio negli ultimi 5 secondi), disattivabile.
+
+## 8. Architettura
+
+- **Node.js + Express + Socket.IO**, nessun database, nessun passaggio di build.
+- Il server è l'unica fonte di verità; i client ricevono uno stato pubblico (main) o una vista privata (telefono). Le scelte degli altri non vengono mai inviate ai telefoni.
+- Riconnessione: il telefono salva un token nel browser e rientra nello stesso tributo se ricarica la pagina.
+- Il motore (`server/game.js`) non dipende dalla rete: `npm run simulate` gioca partite intere solo con bot per bilanciare.
+
+## 9. Domande aperte
+
+1. **[da decidere]** Modalità "regista": il main può lanciare eventi a mano (pioggia di rifornimenti, banchetto)?
+2. **[da decidere]** Doti fisse a 4 o aggiungere una quinta (es. Carisma per le alleanze)?
+3. **[da decidere]** Tradimento esplicito degli alleati (azione "Tradisci") oltre alla rottura automatica nel finale?
+4. **[da decidere]** Ritratti/avatar per i tributi (emoji, foto dal telefono, illustrazioni generate)?
+5. **[da decidere]** Musica di sottofondo e più varietà di testi (oggi circa 120 frasi).
+6. **[da decidere]** Versione online (giocatori in case diverse) oltre a quella in LAN.

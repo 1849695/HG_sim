@@ -1,0 +1,100 @@
+# Arena · I Giochi dei Ventiquattro
+
+Gioco di sopravvivenza **narrativo e interattivo** per serate tra amici. Ventiquattro tributi, un'arena che si restringe, e le decisioni le prendete voi: ognuno sceglie in segreto dal proprio telefono, poi tutti guardano il racconto sullo schermo grande.
+
+- Da **1 a 12 giocatori veri**, gli altri tributi sono gestiti dal gioco.
+- **Turni simultanei**: tutti scelgono insieme, il timer si ferma appena hanno scelto tutti.
+- **Scontri faccia a faccia**: attacca, fuggi o proponi un'alleanza, scelti in contemporanea.
+- **Mappa dell'arena** animata, giorno e notte, zone che si sigillano, eventi improvvisi.
+- Chi viene eliminato diventa **sponsor** e può mandare regali ai sopravvissuti.
+- Funziona **in locale**, senza internet e senza account.
+
+> Ambientazione, nomi e testi sono originali.
+
+![Schermo principale durante una partita](docs/img/schermo-arena.png)
+
+![Lobby con il QR per entrare](docs/img/schermo-lobby.png)
+
+![Le schermate sul telefono](docs/img/telefono.png)
+
+---
+
+## Cosa serve
+
+- Un computer (Mac, Windows o Linux) da usare come **schermo principale**, meglio se collegato a una TV.
+- **Node.js 18 o più recente**: scaricalo da [nodejs.org](https://nodejs.org) (versione "LTS").
+- I telefoni dei giocatori, collegati alla **stessa rete Wi-Fi** del computer.
+
+## Installazione (una volta sola)
+
+1. Scarica il progetto:
+   - con Git: `git clone https://github.com/1849695/HG_sim.git`
+   - oppure dal pulsante verde **Code → Download ZIP** su GitHub, poi estrai la cartella.
+2. Apri il Terminale (su Windows: PowerShell) dentro la cartella del progetto.
+3. Installa le dipendenze:
+
+```bash
+npm install
+```
+
+## Avvio
+
+```bash
+npm start
+```
+
+Nel terminale compariranno due indirizzi:
+
+```
+Schermo principale:  http://localhost:3000/host/
+Telefoni (stessa Wi-Fi): http://192.168.1.23:3000/play/
+```
+
+1. Sul computer apri **http://localhost:3000** nel browser e mettilo a schermo intero (F11 / Ctrl+Cmd+F).
+2. I giocatori inquadrano il **QR** con la fotocamera del telefono, inseriscono nome e cognome e distribuiscono i punti delle doti.
+3. Dal computer puoi cambiare settore ai tributi, aggiungere tributi con nomi scelti da voi o riempire i posti liberi con tributi casuali.
+4. Scegli la durata dei turni e premi **Inizia i Giochi**.
+
+Per chiudere il gioco premi `Ctrl+C` nel terminale.
+
+## Come si gioca
+
+**Le doti** (10 punti, da 1 a 5 ciascuna):
+
+| Dote | A cosa serve |
+|---|---|
+| Forza | vincere gli scontri |
+| Agilità | fuggire, inseguire, schivare i pericoli |
+| Ingegno | trovare cibo e oggetti |
+| Furtività | nascondersi ed evitare gli incontri |
+
+**Ogni fase** (giorno o notte):
+
+1. Sul telefono scegli cosa fare: spostarti, cercare risorse, nasconderti o andare a caccia. Il primo giorno decidi se correre al Monolite, arraffare qualcosa ai margini o fuggire subito.
+2. Se incontri un altro tributo hai pochi secondi per scegliere: **Attacca**, **Fuggi** o **Proponi alleanza**. Anche l'altro sceglie nello stesso momento.
+3. Guardate la **cronaca** sullo schermo grande. A fine notte un rintocco annuncia i caduti.
+
+Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi scatta il **richiamo finale** al Monolite. Vince l'ultimo in piedi.
+
+Durante la cronaca, il pulsante **»** in alto a destra salta al termine del racconto (o chiude in anticipo il turno), **♪** attiva o spegne l'audio. Anche la freccia → della tastiera manda avanti la cronaca.
+
+## Problemi comuni
+
+- **Il telefono non apre la pagina**: controlla che sia sulla stessa Wi-Fi del computer (non sui dati mobili) e che la rete non sia "ospite" con dispositivi isolati. Su Mac/Windows, se compare un avviso del firewall, consenti le connessioni a Node.js.
+- **Il QR mostra un indirizzo sbagliato** (succede con VPN o più schede di rete): avvia con l'indirizzo giusto, per esempio `HOST_IP=192.168.1.23 npm start` (su Windows PowerShell: `$env:HOST_IP="192.168.1.23"; npm start`).
+- **La porta 3000 è occupata**: `PORT=4000 npm start`.
+- **Un telefono si è bloccato o ha ricaricato la pagina**: basta riaprire l'indirizzo, il giocatore rientra automaticamente nel suo tributo.
+
+## Per sviluppatori
+
+```bash
+npm run dev               # riavvio automatico a ogni modifica
+npm run simulate          # una partita solo con bot, racconto in console
+npm run simulate -- 300   # 300 partite per controllare il bilanciamento
+```
+
+Il design del gioco è in [docs/DESIGN.md](docs/DESIGN.md); la guida tecnica (anche per Claude Code) è in [CLAUDE.md](CLAUDE.md).
+
+## Licenza
+
+MIT. Vedi [LICENSE](LICENSE).

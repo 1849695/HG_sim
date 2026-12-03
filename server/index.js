@@ -1,0 +1,178 @@
+// Server: pagine statiche + Socket.IO. Avvio: npm start
+import express from 'express';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import QRCode from 'qrcode';
+import { Game } from './game.js';
+import { SECTORS, ZONES, ADJACENCY, STAT_KEYS, STAT_LABELS, STAT_POINTS, STAT_MIN, STAT_MAX, MAX_HUMANS } from './data.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.join(__dirname, '..');
+const PORT = Number(process.env.PORT) || 3000;
+
+function lanAddress() {
+  if (process.env.HOST_IP) return process.env.HOST_IP;
+  const candidates = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family === 'IPv4' && !a.internal) candidates.push({ name, address: a.address });
+    }
+  }
+  // preferisce le reti domestiche tipiche (192.168.x / 10.x) e le schede Wi-Fi/Ethernet
+  candidates.sort((x, y) => score(y) - score(x));
+  return candidates[0]?.address || 'localhost';
+  function score(c) {
+    let s = 0;
+    if (c.address.startsWith('192.168.')) s += 3;
+    if (c.address.startsWith('10.')) s += 2;
+    if (/^(en|eth|wl|wi)/i.test(c.name)) s += 1;
+    if (/(vbox|vmnet|docker|utun|bridge)/i.test(c.name)) s -= 5;
+    return s;
+  }
+}
+
+const app = express();
+app.use('/fonts', express.static(path.join(ROOT, 'node_modules/@fontsource')));
+app.use(express.static(path.join(ROOT, 'public')));
+app.get('/', (req, res) => res.redirect('/host/'));
+app.get('/play', (req, res) => res.redirect('/play/'));
+app.get('/host', (req, res) => res.redirect('/host/'));
+
+const server = http.createServer(app);
+const io = new Server(server);
+
+const game = new Game();
+const joinUrl = `http://${lanAddress()}:${PORT}/play/`;
+let qrDataUrl = '';
+QRCode.toDataURL(joinUrl, { margin: 1, width: 480, color: { dark: '#0b0e13', light: '#f3e7c9' } }).then((d) => { qrDataUrl = d; });
+
+const staticInfo = { sectors: SECTORS, zones: ZONES, adjacency: ADJACENCY, statKeys: STAT_KEYS, statLabels: STAT_LABELS, statPoints: STAT_POINTS, statMin: STAT_MIN, statMax: STAT_MAX, maxHumans: MAX_HUMANS };
+
+// socket.id -> tributo
+const playerSockets = new Map();
+
+function refreshConnected() {
+  const ids = new Set(playerSockets.values());
+  game.tributes.forEach((t) => { t.connected = ids.has(t.id); });
+}
+
+let lastVersion = -1;
+function broadcast(force = false) {
+  if (!force && game.version === lastVersion) return;
+  lastVersion = game.version;
+  refreshConnected();
+  io.to('host').emit('host:state', { ...game.publicState(), joinUrl, qr: qrDataUrl });
+  for (const [sid, tid] of playerSockets) {
+    io.to(sid).emit('player:state', game.playerView(tid));
+  }
+}
+
+function safe(fn) {
+  return (...args) => {
+    const ack = typeof args[args.length - 1] === 'function' ? args.pop() : () => {};
+    try {
+      const r = fn(...args);
+      ack({ ok: true, ...(r || {}) });
+    } catch (e) {
+      ack({ ok: false, error: e.message });
+    }
+    game.touch();
+    broadcast();
+  };
+}
+
+io.on('connection', (socket) => {
+  socket.emit('static', staticInfo);
+
+  // ---- schermo principale ----
+  socket.on('host:hello', safe(() => { socket.join('host'); lastVersion = -1; }));
+  const hostOnly = (fn) => safe((...a) => {
+    if (!socket.rooms.has('host')) throw new Error('Solo lo schermo principale.');
+    return fn(...a);
+  });
+  socket.on('host:add-bot', hostOnly((d) => { game.addBot(d || {}); }));
+  socket.on('host:fill', hostOnly(() => game.fillBots()));
+  socket.on('host:remove', hostOnly((id) => game.removeTribute(id)));
+  socket.on('host:sector', hostOnly(({ id, sector }) => game.setSector(id, sector)));
+  socket.on('host:random-sectors', hostOnly(() => game.randomizeSectors()));
+  socket.on('host:settings', hostOnly((s) => game.setSettings(s || {})));
+  socket.on('host:start', hostOnly(() => game.start()));
+  socket.on('host:skip', hostOnly(() => {
+    if (game.phase === 'action') game.endAction();
+    else if (game.phase === 'clash') game.endClash();
+  }));
+  socket.on('host:narration-done', hostOnly((id) => {
+    if (game.narration && game.narration.id === id) game.narrationDone();
+  }));
+  socket.on('host:new-game', hostOnly(() => {
+    // tiene i giocatori veri collegati, azzera tutto il resto
+    const humans = game.humans().map((h) => ({ token: h.token, name: h.name, surname: h.surname, stats: h.stats, ready: h.ready }));
+    const oldIds = new Map(game.humans().map((h) => [h.token, h.id]));
+    const settings = { ...game.settings };
+    game.reset();
+    game.settings = settings;
+    for (const h of humans) {
+      const t = game.addHuman(h);
+      t.token = h.token;
+      t.stats = h.stats;
+      t.ready = h.ready;
+      for (const [sid, tid] of playerSockets) if (tid === oldIds.get(h.token)) playerSockets.set(sid, t.id);
+    }
+  }));
+
+  // ---- telefoni ----
+  socket.on('player:resume', safe((token) => {
+    const t = game.findByToken(token);
+    if (!t) return { found: false };
+    playerSockets.set(socket.id, t.id);
+    return { found: true, token: t.token };
+  }));
+  socket.on('player:join', safe(({ name, surname }) => {
+    const t = game.addHuman({ name, surname });
+    playerSockets.set(socket.id, t.id);
+    return { token: t.token };
+  }));
+  const asPlayer = (fn) => safe((...a) => {
+    const id = playerSockets.get(socket.id);
+    if (!id) throw new Error('Non sei in partita.');
+    return fn(id, ...a);
+  });
+  socket.on('player:stats', asPlayer((id, stats) => {
+    if (!game.setStats(id, stats || {})) throw new Error('Distribuzione non valida.');
+  }));
+  socket.on('player:choose', asPlayer((id, c) => {
+    if (!game.submitAction(id, c)) throw new Error('Scelta non valida.');
+  }));
+  socket.on('player:clash', asPlayer((id, c) => {
+    if (!game.submitClash(id, c)) throw new Error('Scelta non valida.');
+  }));
+  socket.on('player:sponsor', asPlayer((id, { to, gift }) => {
+    if (!game.sponsor(id, to, gift)) throw new Error('Regalo non possibile ora.');
+  }));
+  socket.on('player:leave', asPlayer((id) => {
+    if (game.phase === 'lobby') game.removeTribute(id);
+    playerSockets.delete(socket.id);
+  }));
+
+  socket.on('disconnect', () => {
+    playerSockets.delete(socket.id);
+    game.touch();
+    broadcast();
+  });
+});
+
+setInterval(() => {
+  game.tick();
+  broadcast();
+}, 400);
+
+server.listen(PORT, '0.0.0.0', () => {
+  const line = '─'.repeat(52);
+  console.log(`\n${line}\n  ARENA è in esecuzione\n${line}`);
+  console.log(`  Schermo principale:  http://localhost:${PORT}/host/`);
+  console.log(`  Telefoni (stessa Wi-Fi): ${joinUrl}`);
+  console.log(`${line}\n  Premi Ctrl+C per chiudere.\n`);
+});
