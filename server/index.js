@@ -2,6 +2,7 @@
 import express from 'express';
 import http from 'node:http';
 import os from 'node:os';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
@@ -47,6 +48,21 @@ function lanAddress() {
 const app = express();
 app.use('/fonts', express.static(path.join(ROOT, 'node_modules/@fontsource')));
 app.use(express.static(path.join(ROOT, 'public')));
+
+// musica personale: file nella cartella music/ con il nome dell'atmosfera (es. notte.mp3)
+const MUSIC_DIR = path.join(ROOT, 'music');
+const MOOD_FILES = { lobby: 'lobby', bagno: 'bloodbath', giorno: 'day', notte: 'night', scontro: 'clash', finale: 'final', memoriale: 'memorial', vittoria: 'victory' };
+app.use('/music', express.static(MUSIC_DIR));
+app.get('/api/music', (req, res) => {
+  const found = {};
+  try {
+    for (const f of fs.readdirSync(MUSIC_DIR)) {
+      const m = /^([a-z]+)\.(mp3|m4a|ogg|wav|aac|flac|webm)$/i.exec(f);
+      if (m && MOOD_FILES[m[1].toLowerCase()]) found[MOOD_FILES[m[1].toLowerCase()]] = `/music/${encodeURIComponent(f)}`;
+    }
+  } catch { /* cartella assente: si usa la musica generata */ }
+  res.json(found);
+});
 app.get('/', (req, res) => res.redirect('/host/'));
 app.get('/play', (req, res) => res.redirect('/play/'));
 app.get('/host', (req, res) => res.redirect('/host/'));

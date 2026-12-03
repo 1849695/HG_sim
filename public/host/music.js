@@ -46,6 +46,24 @@ export class Music {
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.ready = true;
     this.timer = setInterval(() => this.schedule(), 90);
+    // brani personali nella cartella music/ (se presenti sostituiscono la musica generata)
+    this.files = {};
+    fetch('/api/music').then((r) => r.json()).then((f) => {
+      this.files = f || {};
+      if (this.files[this.mood]) { const m = this.mood; this.mood = null; this.setMood(m); }
+    }).catch(() => {});
+  }
+
+  playFile(bus, url) {
+    const a = new Audio(url);
+    a.loop = true;
+    a.crossOrigin = 'anonymous';
+    const src = this.c.createMediaElementSource(a);
+    const g = this.c.createGain();
+    g.gain.value = 1.6; // i brani registrati sono più bassi del sintetizzatore
+    src.connect(g).connect(bus);
+    a.play().catch(() => {});
+    return a;
   }
 
   setEnabled(on) {
@@ -68,6 +86,7 @@ export class Music {
       old.bus.gain.setValueAtTime(old.bus.gain.value, t);
       old.bus.gain.linearRampToValueAtTime(0, t + FADE);
       old.stopAt = t + FADE + 0.2;
+      if (old.audio) setTimeout(() => { old.audio.pause(); old.audio.src = ''; }, (FADE + 0.3) * 1000);
       this.fading.push(old);
     }
     if (!MOODS[name]) { this.active = null; return; }
@@ -75,6 +94,12 @@ export class Music {
     bus.gain.setValueAtTime(0, t);
     bus.gain.linearRampToValueAtTime(1, t + FADE);
     bus.connect(this.master);
+    const file = this.files?.[name];
+    if (file) {
+      // brano personale: niente sequencer né riverbero
+      this.active = { name, bus, step: 0, next: Infinity, def: { bpm: 60, step() {} }, audio: this.playFile(bus, file) };
+      return;
+    }
     const send = c.createGain();
     send.gain.value = MOODS[name].reverb ?? 0.6;
     bus.connect(send).connect(this.reverb);

@@ -59,6 +59,10 @@ Telefoni (stessa Wi-Fi): http://192.168.1.23:3000/play/
 
 La musica parte al primo clic sulla pagina (i browser non permettono l'audio automatico) e cambia da sola con la situazione: lobby, bagno di sangue, giorno, notte, scontri, memoriale, richiamo finale e vittoria.
 
+### Usare la tua musica
+
+Puoi sostituire la musica generata con brani tuoi: mettili nella cartella `music/` con il nome dell'atmosfera, per esempio `notte.mp3`, `bagno.mp3` o `vittoria.mp3`. L'elenco completo dei nomi è in [music/LEGGIMI.md](music/LEGGIMI.md). Le atmosfere senza file continuano con la musica del gioco. I file di questa cartella restano solo sul tuo computer e non vengono caricati su GitHub: usa solo musica che hai il diritto di usare.
+
 Per chiudere il gioco premi `Ctrl+C` nel terminale.
 
 ## Come si gioca
