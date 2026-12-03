@@ -93,7 +93,8 @@ Un giocatore vero eliminato resta coinvolto: **una volta al giorno** può mandar
 - **Cronaca** a destra: evento corrente grande, storico sotto; nomi dei giocatori nel loro colore.
 - **Memoriale** a schermo intero con i ritratti dei caduti, uno per rintocco.
 - Audio sintetizzato (gong, cannone, ticchettio negli ultimi 5 secondi), disattivabile.
-- **Colonna sonora generativa** (`public/host/music.js`): 8 atmosfere composte in tempo reale con Web Audio, che si alternano con dissolvenze di circa 4-5 secondi. Lobby (solenne), bagno di sangue (ostinato e tamburi), giorno (arpeggi), notte (bordone cupo e campane), scontro (battito cardiaco), richiamo finale (epico), memoriale (lento), vittoria (maggiore).
+- **Voce narrante** (`public/host/narrator.js`): la sintesi vocale del browser legge ogni frase della cronaca e il memoriale; la frase successiva arriva solo a lettura finita, più una breve pausa. All'apertura del resoconto legge un riassunto di 2-4 frasi (caduti, nuova alleanza, zone sigillate, tributi rimasti), mostrato anche come testo. Mentre parla la musica scende al 40% circa. Si sceglie la voce nella lobby, si spegne con 🗣.
+- **Colonna sonora generativa** (`public/host/music.js`): 8 atmosfere composte in tempo reale con Web Audio (archi con vibrato, corni con filtro che si apre, flauto solista, coro a formanti, arpeggi, campane, tamburi) su melodie originali, che si alternano con dissolvenze di circa 4-5 secondi. Lobby (solenne), bagno di sangue (ostinato e tamburi), giorno (arpeggi), notte (bordone cupo e campane), scontro (battito cardiaco), richiamo finale (epico), memoriale (lento), vittoria (maggiore).
 - **Mappa realistica** (`public/host/terrain.js`): terreno disegnato con alberi, montagne innevate, lago e fiume, rovine, massi, paludi, strati del canyon; un filtro SVG aggiunge rilievo, bordi irregolari e grana. Si disegna una sola volta, le zone chiuse e gli eventi sono livelli sopra.
 
 ## 9. Architettura
@@ -109,5 +110,5 @@ Un giocatore vero eliminato resta coinvolto: **una volta al giorno** può mandar
 2. **[da decidere]** Doti fisse a 4 o aggiungere una quinta (es. Carisma per le alleanze)?
 3. **[da decidere]** Tradimento esplicito degli alleati (azione "Tradisci") oltre alla rottura automatica nel finale?
 4. **[da decidere]** Avatar anche per i tributi automatici (illustrazioni o emoji casuali)?
-5. **[da decidere]** Musica di sottofondo e più varietà di testi (oggi circa 120 frasi).
+5. **[da decidere]** Più varietà di testi (oggi circa 120 frasi).
 6. **[da decidere]** Versione online (giocatori in case diverse) oltre a quella in LAN.

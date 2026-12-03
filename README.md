@@ -57,7 +57,17 @@ Telefoni (stessa Wi-Fi): http://192.168.1.23:3000/play/
 3. Dal computer puoi cambiare settore ai tributi, aggiungere tributi con nomi scelti da voi o riempire i posti liberi con tributi casuali.
 4. Scegli la durata dei turni e premi **Inizia i Giochi**.
 
-La musica parte al primo clic sulla pagina (i browser non permettono l'audio automatico) e cambia da sola con la situazione: lobby, bagno di sangue, giorno, notte, scontri, memoriale, richiamo finale e vittoria.
+La musica parte al primo clic sulla pagina (i browser non permettono l'audio automatico) e cambia da sola con la situazione: lobby, bagno di sangue, giorno, notte, scontri, memoriale, richiamo finale e vittoria. È composta in tempo reale con archi, corni, flauto, coro, arpeggi e tamburi, su melodie originali scritte per il gioco.
+
+### Voce narrante
+
+Lo schermo principale legge ad alta voce ogni frase della cronaca e, all'apertura di ogni resoconto, fa un riassunto brevissimo della fase (chi è caduto, alleanze, quanti restano). Mentre parla, la musica si abbassa. Usa le voci italiane già installate nel computer, senza servizi esterni:
+
+- **Mac**: per una voce più naturale, scarica una voce italiana "Premium" o "Avanzata" (Impostazioni di Sistema → Accessibilità → Contenuti letti ad alta voce → Voce di sistema → Gestisci voci). Il gioco la sceglie da solo.
+- **Windows**: Impostazioni → Ora e lingua → Voce → aggiungi una voce italiana.
+- In **Chrome** è disponibile anche "Google italiano" (richiede internet).
+
+Nella lobby il menu **Voce** permette di scegliere la voce o spegnerla; durante la partita il pulsante **🗣** la accende e la spegne. Con la voce attiva ogni frase resta sullo schermo finché non è stata letta.
 
 ### Usare la tua musica
 
@@ -85,7 +95,7 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 
 Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi scatta il **richiamo finale** al Monolite. Vince l'ultimo in piedi.
 
-In alto a destra: **Cronaca: lenta / normale / veloce** cambia la velocità del racconto, **♪** attiva o spegne musica ed effetti, **»** salta al resoconto (o chiude in anticipo il turno). La freccia → della tastiera passa alla frase successiva.
+In alto a destra: **Cronaca: lenta / normale / veloce** cambia la velocità del racconto, **♪** attiva o spegne musica ed effetti, **🗣** attiva o spegne la voce narrante, **»** salta al resoconto (o chiude in anticipo il turno). La freccia → della tastiera passa alla frase successiva.
 
 ## Problemi comuni
 
@@ -109,6 +119,7 @@ Il design del gioco è in [docs/DESIGN.md](docs/DESIGN.md); la guida tecnica (an
 Codice: MIT, vedi [LICENSE](LICENSE).
 
 - **Musica ed effetti sonori**: generati in tempo reale dal browser (Web Audio), nessun file audio esterno.
+- **Voce narrante**: sintesi vocale del browser (Web Speech API) con le voci del sistema operativo.
 - **Font**: Cinzel e Inter (SIL Open Font License), tramite Fontsource.
 - **Avatar illustrati** generati con [DiceBear](https://www.dicebear.com) (MIT). Stili e autori:
   - Avventura: "Adventurer" di Lisa Wischofsky, CC BY 4.0

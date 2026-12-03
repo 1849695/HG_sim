@@ -310,6 +310,7 @@ export class Game {
   // ---------- risoluzione ----------
   ev(text, opts = {}) {
     const e = { text, ids: opts.ids || [], kind: opts.kind || 'minor', deaths: opts.deaths || [], moves: opts.moves || {}, important: !!opts.important };
+    if (opts.formed) e.formed = true;
     this.pending.events.push(e);
     return e;
   }
@@ -731,7 +732,7 @@ export class Game {
       case 'alleanza+alleanza':
         a.allies.push(b.id);
         b.allies.push(a.id);
-        this.ev(N.line(rng, 'allyFormed', a, b), { ids, kind: 'ally', important: true });
+        this.ev(N.line(rng, 'allyFormed', a, b), { ids, kind: 'ally', important: true, formed: true });
         break;
       default:
         break;

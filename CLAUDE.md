@@ -10,7 +10,7 @@ Il design completo è in [docs/DESIGN.md](docs/DESIGN.md). Leggilo prima di camb
 - **Contenuti originali**: niente nomi, luoghi, frasi o marchi di libri/film esistenti. Il centro dell'arena è "il Monolite", la nazione è Velaria, le regioni sono "Settori".
 - **Testi neutri rispetto al genere**: i giocatori inseriscono il proprio nome, quindi le frasi in `server/narrative.js` non devono usare participi o pronomi che presuppongono il genere (es. "viene colpito" → "i detriti travolgono {A}").
 - **Semplicità di installazione**: deve bastare `npm install && npm start`. Niente build, niente database, niente servizi esterni, niente CDN (i font sono serviti da `node_modules/@fontsource`, gli avatar sono generati dal server con `@dicebear`).
-- **Audio**: niente file musicali con licenze incerte; la musica è generata in `public/host/music.js`.
+- **Audio**: niente file musicali con licenze incerte; la musica è generata in `public/host/music.js`; la voce narrante usa la sintesi vocale del browser (`public/host/narrator.js`), quindi le frasi del racconto devono suonare bene anche lette ad alta voce.
 - Lo **schermo principale** è la vetrina del gioco: ogni modifica visiva va verificata con uno screenshot a 1600×900 e su un telefono 390×844.
 
 ## Comandi
@@ -35,7 +35,7 @@ server/
   narrative.js  frasi del racconto; i nomi sono marcati come [[id]]
   data.js       settori, zone e adiacenze, armi, colori, nomi casuali
 public/
-  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js)
+  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js)
   play/         pagina telefono (index.html, play.css, play.js)
   shared/       font e utilità comuni
 scripts/simulate.js

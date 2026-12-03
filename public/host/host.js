@@ -2,6 +2,7 @@
 import { esc, renderNames, initials, face, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
 import { ArenaMap } from './map.js';
 import { Music } from './music.js';
+import { Narrator, spoken, phaseRecap } from './narrator.js';
 
 const socket = io();
 let info = null; // dati statici (settori, zone...)
@@ -21,6 +22,9 @@ function ac() {
   return audio.ctx;
 }
 const music = new Music(ac);
+// voce narrante: mentre parla, la musica si abbassa
+const narrator = new Narrator();
+narrator.onSpeaking = (on) => music.duck(on);
 function startMusic() {
   if (music.ready) return;
   ac();
@@ -325,6 +329,27 @@ function durationFor(e) {
   return ms * SPEEDS[speedIdx][1];
 }
 
+// velocità della voce per ogni velocità della cronaca
+const SPEECH_RATE = [0.92, 1, 1.12];
+
+// attende finché la voce ha finito (o finché qualcuno preme avanti); risolve true se interrotto
+function speak(text) {
+  return new Promise((resolve) => {
+    player.wake = () => { narrator.stop(); resolve(true); };
+    narrator.say(text, { rate: SPEECH_RATE[speedIdx] }).then(() => resolve(false));
+  });
+}
+
+// mostra un evento per il tempo giusto: con la voce attiva aspetta la fine della lettura più una pausa
+async function narrate(e) {
+  const base = durationFor(e);
+  if (!narrator.active) return sleep(base);
+  const t0 = performance.now();
+  if (await speak(spoken(e.text, byId))) return;
+  const pause = 700 * SPEEDS[speedIdx][1];
+  await sleep(Math.max(pause, base * 0.5 - (performance.now() - t0)));
+}
+
 async function playNarration(n) {
   player.id = n.id;
   player.running = true;
@@ -365,7 +390,7 @@ async function playNarration(n) {
     showEvent(e);
     if (e.kind === 'winner') { player.winner = true; updateMood(); }
     if (e.kind === 'memorial') { player.memorial = true; updateMood(); await showMemorial(e); player.memorial = false; updateMood(); }
-    else await sleep(durationFor(e));
+    else await narrate(e);
   }
   draw();
   map.highlight([]);
@@ -430,7 +455,14 @@ async function showMemorial(e) {
     await sleep(700);
     boom();
   }
-  await sleep(durationFor(e) - e.ids.length * 700);
+  if (narrator.active && !player.skip) {
+    const names = e.ids.map((id) => spoken(`[[${id}]]`, byId));
+    const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0];
+    const interrupted = await speak(`${e.ids.length === 1 ? 'Un rintocco' : `${e.ids.length} rintocchi`} nel cielo. Ricordiamo ${who}.`);
+    if (!interrupted) await sleep(1500 * SPEEDS[speedIdx][1]);
+  } else {
+    await sleep(durationFor(e) - e.ids.length * 700);
+  }
   m.classList.remove('show');
 }
 
@@ -452,8 +484,10 @@ function showSummary(n) {
       <span><b>${esc(t.name)} ${esc(t.surname)}</b><small>Settore ${t.sector}</small></span></div>`;
   }).join('') || '<p class="sum-empty">Nessun caduto in questa fase.</p>';
   const al = allies.map((e) => `<div class="sum-line">${renderNames(e.text, byId)}</div>`).join('');
+  const recap = phaseRecap(n, byId, aliveAfter);
   box.innerHTML = `<div class="sum-panel">
-    <header class="sum-head"><div><div class="sum-eyebrow">Resoconto</div><h2>${phaseLabel(n.day, n.time)}</h2></div>
+    <header class="sum-head"><div><div class="sum-eyebrow">Resoconto</div><h2>${phaseLabel(n.day, n.time)}</h2>
+      <p class="sum-recap">${esc(recap)}</p></div>
       <div class="sum-stats"><span><b>${deaths.length}</b> ${deaths.length === 1 ? 'caduto' : 'caduti'}</span><span><b>${aliveAfter}</b> in vita</span></div></header>
     <div class="sum-body">
       <ol class="sum-events">${list}</ol>
@@ -465,12 +499,15 @@ function showSummary(n) {
   box.classList.add('show');
   return new Promise((resolve) => {
     const done = () => {
+      narrator.stop();
       box.classList.remove('show');
       player.summaryDone = null;
       resolve();
     };
     player.summaryDone = done;
     $('#sum-continue').onclick = done;
+    // breve stacco parlato: il riassunto della fase, letto con calma
+    setTimeout(() => { if (player.summaryDone === done) narrator.say(recap, { rate: SPEECH_RATE[speedIdx] * 0.96 }); }, 700);
   });
 }
 
@@ -478,6 +515,7 @@ $('#btn-skip').onclick = () => {
   if (player.summaryDone) { player.summaryDone(); return; }
   if (player.running) {
     player.skip = true;
+    narrator.stop();
     player.wake?.();
   } else if (state && (state.phase === 'action' || state.phase === 'clash')) {
     send('host:skip');
@@ -490,6 +528,35 @@ $('#btn-audio').onclick = (e) => {
   startMusic();
   music.setEnabled(audio.on);
 };
+// voce narrante: pulsante in alto e scelta della voce nella lobby
+function updateVoiceButton() {
+  const b = $('#btn-voice');
+  b.classList.toggle('off', !narrator.active);
+  b.title = !narrator.supported ? 'Voce narrante non disponibile in questo browser' : narrator.enabled ? 'Voce narrante: attiva' : 'Voce narrante: spenta';
+}
+updateVoiceButton();
+$('#btn-voice').onclick = () => {
+  narrator.setEnabled(!narrator.enabled);
+  updateVoiceButton();
+  if (narrator.enabled) narrator.say('Voce narrante attiva.');
+};
+function fillVoices() {
+  const sel = $('#voice-pick');
+  const list = narrator.voices();
+  if (!narrator.supported || !list.length) { sel.closest('label').style.display = 'none'; return; }
+  sel.closest('label').style.display = '';
+  sel.innerHTML = `<option value="off">nessuna</option>${list.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/\s*\(.*\)$/, ''))}</option>`).join('')}`;
+  sel.value = narrator.enabled ? narrator.voice?.name || '' : 'off';
+}
+fillVoices();
+if (narrator.supported) speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
+$('#voice-pick').onchange = (e) => {
+  const v = e.target.value;
+  if (v === 'off') narrator.setEnabled(false);
+  else { narrator.setEnabled(true); narrator.setVoice(v); narrator.say('Benvenuti ai Giochi dei Ventiquattro.'); }
+  updateVoiceButton();
+};
+
 document.addEventListener('keydown', (e) => {
   if (player.summaryDone && (e.key === 'Enter' || e.key === 'ArrowRight')) { player.summaryDone(); return; }
   if (e.key === 'ArrowRight' && player.running) player.wake?.();
