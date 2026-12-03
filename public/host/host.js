@@ -376,11 +376,15 @@ async function playNarration(n) {
     renderRoster(player.alive, true);
     renderHud({ day: n.day, time: n.time, alive: player.alive.size });
   };
+  if (n.events[0]) narrator.prefetch(spoken(n.events[0].text, byId), { rate: SPEECH_RATE[speedIdx] });
   draw();
   await sleep(600);
   player.opening = false;
 
-  for (const e of n.events) {
+  for (const [i, e] of n.events.entries()) {
+    // prepara in anticipo l'audio della frase successiva (voce Fish Audio)
+    const nx = n.events[i + 1];
+    if (nx && !player.skip && nx.kind !== 'memorial') narrator.prefetch(spoken(nx.text, byId), { rate: SPEECH_RATE[speedIdx] });
     if (player.skip) {
       applyEvent(e, sealed, true);
       continue;
@@ -532,7 +536,7 @@ $('#btn-audio').onclick = (e) => {
 function updateVoiceButton() {
   const b = $('#btn-voice');
   b.classList.toggle('off', !narrator.active);
-  b.title = !narrator.supported ? 'Voce narrante non disponibile in questo browser' : narrator.enabled ? 'Voce narrante: attiva' : 'Voce narrante: spenta';
+  b.title = !narrator.supported && !narrator.fish ? 'Voce narrante non disponibile in questo browser' : narrator.enabled ? 'Voce narrante: attiva' : 'Voce narrante: spenta';
 }
 updateVoiceButton();
 $('#btn-voice').onclick = () => {
@@ -543,12 +547,14 @@ $('#btn-voice').onclick = () => {
 function fillVoices() {
   const sel = $('#voice-pick');
   const list = narrator.voices();
-  if (!narrator.supported || !list.length) { sel.closest('label').style.display = 'none'; return; }
+  if (!narrator.fish && (!narrator.supported || !list.length)) { sel.closest('label').style.display = 'none'; return; }
   sel.closest('label').style.display = '';
-  sel.innerHTML = `<option value="off">nessuna</option>${list.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/\s*\(.*\)$/, ''))}</option>`).join('')}`;
-  sel.value = narrator.enabled ? narrator.voice?.name || '' : 'off';
+  sel.innerHTML = `<option value="off">nessuna</option>${narrator.fish ? '<option value="fish">Fish Audio (online)</option>' : ''}${list.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/\s*\(.*\)$/, ''))}</option>`).join('')}`;
+  sel.value = !narrator.enabled ? 'off' : narrator.useFish ? 'fish' : narrator.voice?.name || 'off';
+  updateVoiceButton();
 }
 fillVoices();
+narrator.onChange = fillVoices;
 if (narrator.supported) speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
 $('#voice-pick').onchange = (e) => {
   const v = e.target.value;

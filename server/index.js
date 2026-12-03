@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { Game } from './game.js';
+import { loadEnv, createTts } from './tts.js';
 import { createAvatar } from '@dicebear/core';
 import * as adventurer from '@dicebear/adventurer';
 import * as avataaars from '@dicebear/avataaars';
@@ -22,6 +23,7 @@ import { SECTORS, ZONES, ADJACENCY, STAT_KEYS, STAT_LABELS, STAT_POINTS, STAT_MI
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
+loadEnv(path.join(ROOT, '.env')); // impostazioni facoltative (porta, voce Fish Audio)
 const PORT = Number(process.env.PORT) || 3000;
 
 function lanAddress() {
@@ -48,6 +50,10 @@ function lanAddress() {
 const app = express();
 app.use('/fonts', express.static(path.join(ROOT, 'node_modules/@fontsource')));
 app.use(express.static(path.join(ROOT, 'public')));
+
+// voce narrante Fish Audio (solo se configurata nel file .env)
+const tts = createTts(ROOT);
+tts.mount(app);
 
 // musica personale: file nella cartella music/ con il nome dell'atmosfera (es. notte.mp3)
 const MUSIC_DIR = path.join(ROOT, 'music');
@@ -234,5 +240,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`\n${line}\n  ARENA è in esecuzione\n${line}`);
   console.log(`  Schermo principale:  http://localhost:${PORT}/host/`);
   console.log(`  Telefoni (stessa Wi-Fi): ${joinUrl}`);
+  tts.log();
   console.log(`${line}\n  Premi Ctrl+C per chiudere.\n`);
 });

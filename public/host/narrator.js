@@ -1,6 +1,7 @@
-// Voce narrante: legge la cronaca con la sintesi vocale del browser (Web Speech API).
-// Nessun servizio esterno da configurare: usa le voci italiane installate nel sistema
-// (su Mac "Alice", "Federica", "Luca"; in Chrome anche "Google italiano").
+// Voce narrante: legge la cronaca ad alta voce.
+// Se il server ha una chiave Fish Audio (file .env) usa quella voce, molto più naturale;
+// altrimenti, o se il servizio non risponde, usa la sintesi vocale del browser (Web Speech API)
+// con le voci italiane installate nel sistema (su Mac "Alice", "Federica", "Luca"; in Chrome "Google italiano").
 
 // voci preferite, dalla migliore: le versioni "Premium"/"Enhanced" del Mac suonano molto più naturali
 const PREFERRED = [/premium/i, /enhanced|migliorat/i, /google/i, /federica/i, /alice/i, /luca/i, /paola/i, /elsa|isabella|diego|cosimo/i];
@@ -12,7 +13,12 @@ export class Narrator {
     this.voice = null;
     this.current = null; // l'enunciato in corso (tenuto in memoria: Chrome lo interrompe se viene raccolto)
     this.onSpeaking = () => {};
+    this.fish = false; // voce Fish Audio disponibile sul server
+    this.fishErrors = 0;
+    this.clips = new Map(); // testo -> Promise<url audio> (frasi preparate in anticipo)
+    this.onChange = () => {};
     try { if (localStorage.getItem('arena-voice') === 'off') this.enabled = false; } catch { /* niente */ }
+    fetch('/api/tts/status').then((r) => r.json()).then((s) => { this.fish = !!s.fish; this.pickVoice(); this.onChange(); }).catch(() => {});
     if (!this.supported) return;
     this.pickVoice();
     speechSynthesis.addEventListener?.('voiceschanged', () => this.pickVoice());
@@ -23,10 +29,16 @@ export class Narrator {
     return speechSynthesis.getVoices().filter((v) => /^it/i.test(v.lang));
   }
 
+  // true se si usa Fish Audio (a meno che non sia stata scelta a mano una voce del browser)
+  get useFish() { return this.fish && this.fishErrors < 3 && this.savedName() !== 'browser' && !this.voices().some((v) => v.name === this.savedName()); }
+
+  savedName() {
+    try { return localStorage.getItem('arena-voice-name'); } catch { return null; }
+  }
+
   pickVoice() {
     const list = this.voices();
-    let saved = null;
-    try { saved = localStorage.getItem('arena-voice-name'); } catch { /* niente */ }
+    const saved = this.savedName();
     this.voice = list.find((v) => v.name === saved) || null;
     if (!this.voice) {
       for (const re of PREFERRED) {
@@ -48,12 +60,71 @@ export class Narrator {
     if (!on) this.stop();
   }
 
-  get active() { return this.supported && this.enabled; }
+  get active() { return this.enabled && (this.supported || this.useFish); }
+
+  // chiede al server l'audio di una frase (con cache): così la frase dopo è già pronta
+  clip(text, rate = 1) {
+    const k = `${rate}|${text}`;
+    if (!this.clips.has(k)) {
+      const p = fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, speed: rate }) })
+        .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+        .then((b) => URL.createObjectURL(b));
+      p.catch(() => this.clips.delete(k));
+      this.clips.set(k, p);
+      while (this.clips.size > 40) {
+        const [old, op] = this.clips.entries().next().value;
+        this.clips.delete(old);
+        op.then((u) => setTimeout(() => URL.revokeObjectURL(u), 60000)).catch(() => {});
+      }
+    }
+    return this.clips.get(k);
+  }
+
+  prefetch(text, opts = {}) {
+    if (this.active && this.useFish && text) this.clip(text, opts.rate || 1).catch(() => {});
+  }
+
+  // legge con Fish Audio; se qualcosa va storto ripiega sulla voce del browser
+  async sayFish(text, opts, token) {
+    let url;
+    try {
+      url = await this.clip(text, opts.rate || 1);
+      this.fishErrors = 0;
+    } catch {
+      this.fishErrors++;
+      if (token !== this.token) return true;
+      return this.sayBrowser(text, opts);
+    }
+    if (token !== this.token) return true;
+    return new Promise((resolve) => {
+      const a = new Audio(url);
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (this.current === a) { this.current = null; this.onSpeaking(false); }
+        resolve(true);
+      };
+      a.onended = finish;
+      a.onerror = finish;
+      a.finish = () => { a.pause(); finish(); };
+      this.current = a;
+      this.onSpeaking(true);
+      a.play().catch(finish);
+    });
+  }
 
   // legge un testo; la promessa si risolve a fine lettura (o subito se la voce è spenta)
-  say(text, { rate = 1, pitch = 0.92 } = {}) {
+  say(text, opts = {}) {
     if (!this.active || !text) return Promise.resolve(false);
     this.stop();
+    const token = (this.token = (this.token || 0) + 1);
+    if (this.useFish) return this.sayFish(text, opts, token);
+    return this.sayBrowser(text, opts);
+  }
+
+  sayBrowser(text, { rate = 1, pitch = 0.92 } = {}) {
+    if (!this.supported) return Promise.resolve(false);
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = this.voice?.lang || 'it-IT';
@@ -80,10 +151,10 @@ export class Narrator {
   }
 
   stop() {
-    if (!this.supported) return;
+    this.token = (this.token || 0) + 1; // annulla anche una frase Fish ancora in arrivo
     const u = this.current;
     this.current = null;
-    speechSynthesis.cancel();
+    if (this.supported) speechSynthesis.cancel();
     if (u) { this.onSpeaking(false); u.finish?.(); }
   }
 }

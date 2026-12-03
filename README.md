@@ -67,7 +67,20 @@ Lo schermo principale legge ad alta voce ogni frase della cronaca e, all'apertur
 - **Windows**: Impostazioni → Ora e lingua → Voce → aggiungi una voce italiana.
 - In **Chrome** è disponibile anche "Google italiano" (richiede internet).
 
-Nella lobby il menu **Voce** permette di scegliere la voce o spegnerla; durante la partita il pulsante **🗣** la accende e la spegne. Con la voce attiva ogni frase resta sullo schermo finché non è stata letta.
+#### Voce più naturale con Fish Audio (facoltativa, a pagamento)
+
+Se vuoi una voce narrante di qualità quasi umana puoi collegare [Fish Audio](https://fish.audio), un servizio di sintesi vocale online:
+
+1. Crea un account su fish.audio e genera una **chiave API**.
+2. Copia il file `.env.example` come `.env` (nella cartella del gioco) e incolla la chiave in `FISH_API_KEY`.
+3. Scegli una voce italiana nella Voice Library di fish.audio e metti il suo id in `FISH_VOICE_ID`.
+4. Riavvia con `npm start`: all'avvio il terminale scrive "Voce narrante: Fish Audio".
+
+Costi indicativi (listino Fish Audio, dicembre 2026): il modello `s3-pro` costa circa 15 $ per milione di caratteri, `drama-3` (più espressivo) circa 50 $, e `s3-pro-free` è gratuito per le prove con limiti di uso. Una partita intera legge circa 40-60 mila caratteri, quindi **meno di 1 $ a partita** con `s3-pro`. Le frasi già lette restano in memoria e non si pagano due volte.
+
+La chiave resta nel file `.env` sul tuo computer: non viene mai mandata ai telefoni né caricata su GitHub. Se manca, se finisce il credito o se manca internet, il gioco passa da solo alla voce del browser.
+
+Nella lobby il menu **Voce** permette di scegliere la voce (Fish Audio o una del sistema) o spegnerla; durante la partita il pulsante **🗣** la accende e la spegne. Con la voce attiva ogni frase resta sullo schermo finché non è stata letta.
 
 ### Usare la tua musica
 
