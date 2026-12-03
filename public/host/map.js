@@ -133,6 +133,8 @@ export class ArenaMap {
     const m = el('feMerge', {}, f);
     el('feMergeNode', { in: 'b' }, m);
     el('feMergeNode', { in: 'SourceGraphic' }, m);
+    const tc = el('clipPath', { id: 'tokclip' }, defs);
+    el('circle', { r: 18 }, tc);
     const clip = el('clipPath', { id: 'arenaClip' }, defs);
     el('circle', { cx: C, cy: C, r: R2 }, clip);
 
@@ -246,6 +248,15 @@ export class ArenaMap {
         const tx = el('text', { class: 'tok-text', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, tok);
         tx.textContent = (t.name[0] || '?').toUpperCase();
         this.tokens.set(t.id, tok);
+      }
+      if (t.avatar && tok.dataset.avatar !== t.avatar) {
+        tok.dataset.avatar = t.avatar;
+        tok.classList.add('photo');
+        tok.querySelector('.tok-body').setAttribute('r', 19);
+        tok.querySelector('.tok-halo').setAttribute('r', 25);
+        tok.querySelector('image')?.remove();
+        const im = el('image', { href: t.avatar, x: -18, y: -18, width: 36, height: 36, 'clip-path': 'url(#tokclip)', preserveAspectRatio: 'xMidYMid slice' }, tok);
+        im.classList.add('tok-img');
       }
       const alive = aliveSet.has(t.id);
       if (alive && pos[t.id]) {

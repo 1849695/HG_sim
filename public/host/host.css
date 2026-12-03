@@ -286,3 +286,61 @@ body[data-phase="ended"] #ended { display: flex; }
   body { overflow: auto; }
 }
 .current .txt.waiting { color: var(--muted); font-size: 1.05rem; font-family: var(--sans); font-style: italic; }
+
+.speed-btn { height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: .8rem; color: var(--muted); }
+.speed-btn:hover { color: var(--ink); border-color: var(--gold); }
+
+/* resoconto di fine fase */
+.summary { position: fixed; inset: 0; z-index: 25; display: none; align-items: center; justify-content: center; padding: 4vh 4vw;
+  background: rgba(3,5,8,.72); backdrop-filter: blur(6px); }
+.summary.show { display: flex; animation: fadeIn .6s; }
+.sum-panel { width: min(1400px, 100%); max-height: 100%; display: flex; flex-direction: column; background: rgba(14,17,23,.96); border: 1px solid var(--line);
+  border-radius: 24px; box-shadow: 0 40px 120px rgba(0,0,0,.7); overflow: hidden; }
+.sum-head { display: flex; justify-content: space-between; align-items: flex-end; padding: 26px 34px 18px; border-bottom: 1px solid var(--line); }
+.sum-eyebrow { font-size: .8rem; letter-spacing: .4em; text-transform: uppercase; color: var(--muted); }
+.sum-head h2 { margin: 4px 0 0; font-family: var(--serif); font-weight: 900; font-size: 2.4rem; letter-spacing: .1em; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3d0, #d8b45a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sum-stats { display: flex; gap: 26px; color: var(--muted); font-size: .9rem; letter-spacing: .1em; text-transform: uppercase; }
+.sum-stats b { font-family: var(--serif); font-size: 2rem; color: var(--ink); margin-right: 6px; letter-spacing: 0; }
+.sum-body { display: grid; grid-template-columns: 1fr 340px; min-height: 0; flex: 1; }
+.sum-events { margin: 0; padding: 22px 34px 22px 64px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; font-size: 1.12rem; line-height: 1.5; color: #cfc9ba; }
+.sum-events li::marker { color: rgba(216,180,90,.5); font-family: var(--serif); font-size: .9rem; }
+.sum-events li.imp { color: var(--ink); }
+.sum-events li.death { color: #f0b9ae; }
+.sum-events li.death::marker { color: var(--ember); }
+.sum-events li.phase { color: var(--gold-2); font-style: italic; }
+.sum-side { border-left: 1px solid var(--line); padding: 22px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: rgba(0,0,0,.2); }
+.sum-side h3 { margin: 6px 0 2px; font-family: var(--serif); letter-spacing: .25em; font-size: .85rem; text-transform: uppercase; color: var(--muted); }
+.sum-fallen { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: rgba(120,20,15,.18); border: 1px solid rgba(226,83,59,.25); }
+.sum-fallen .d { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--bot); color: #111; font-weight: 700; font-size: .8rem; flex: none; filter: grayscale(.4); }
+.sum-fallen.human .d { background: var(--c); }
+.sum-fallen small { display: block; color: var(--muted); font-size: .75rem; }
+.sum-fallen.human b { color: var(--c); }
+.sum-empty, .sum-line { color: var(--muted); font-size: .92rem; margin: 0; line-height: 1.4; }
+.sum-foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 18px 34px; border-top: 1px solid var(--line); }
+.muted { color: var(--muted); }
+
+/* volti dei giocatori */
+.face { display: inline-grid; place-items: center; border-radius: 50%; background: var(--bot) center / cover no-repeat; color: #15171c; font-weight: 700;
+  width: 100%; height: 100%; flex: none; }
+.face.human { background-color: var(--c); }
+.face.has-img { color: transparent; box-shadow: 0 0 0 2px var(--c, transparent); }
+.slot .face.dot { width: 26px; height: 26px; font-size: .62rem; }
+.slot.human .face.dot { box-shadow: 0 0 0 2px var(--c), 0 0 12px var(--c); }
+.rt .av .face { font-size: .8rem; }
+.rt.dead .av .face { filter: grayscale(1); }
+.memorial .face.portrait { width: 96px; height: 96px; margin: 0 auto 12px; font-family: var(--serif); font-size: 1.8rem; filter: grayscale(.5);
+  box-shadow: 0 0 0 3px var(--c, rgba(255,255,255,.2)), 0 0 40px rgba(150,180,255,.25); }
+.sum-fallen .face.d { width: 40px; height: 40px; font-size: .8rem; filter: grayscale(.4); }
+.winner-card .face.wface { width: 170px; height: 170px; font-size: 3rem; margin: 0 auto 18px; display: grid;
+  box-shadow: 0 0 0 4px var(--c), 0 0 80px color-mix(in srgb, var(--c) 60%, transparent); }
+.tav { width: 1.35em; height: 1.35em; border-radius: 50%; object-fit: cover; vertical-align: -0.32em; margin-right: .3em; box-shadow: 0 0 0 2px var(--c); }
+.current.with-faces { display: flex; gap: 18px; align-items: center; }
+.current .faces { display: flex; flex: none; }
+.current .faces .face.big { width: 84px; height: 84px; font-size: 1.5rem; font-family: var(--serif); box-shadow: 0 0 0 3px var(--c), 0 0 30px color-mix(in srgb, var(--c) 45%, transparent);
+  animation: popIn .5s cubic-bezier(.3,1.6,.5,1); }
+.current .faces .face.big + .face.big { margin-left: -18px; }
+.current .faces .face.fallen-face { filter: grayscale(1) brightness(.7); box-shadow: 0 0 0 3px var(--ember); }
+.current .cbody { min-width: 0; }
+@keyframes popIn { from { transform: scale(.6); opacity: 0; } }
+.tok.photo .tok-text { display: none; }

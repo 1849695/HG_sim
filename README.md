@@ -13,6 +13,8 @@ Gioco di sopravvivenza **narrativo e interattivo** per serate tra amici. Ventiqu
 
 ![Schermo principale durante una partita](docs/img/schermo-arena.png)
 
+![Il resoconto di fine fase](docs/img/resoconto.png)
+
 ![Lobby con il QR per entrare](docs/img/schermo-lobby.png)
 
 ![Le schermate sul telefono](docs/img/telefono.png)
@@ -51,7 +53,7 @@ Telefoni (stessa Wi-Fi): http://192.168.1.23:3000/play/
 ```
 
 1. Sul computer apri **http://localhost:3000** nel browser e mettilo a schermo intero (F11 / Ctrl+Cmd+F).
-2. I giocatori inquadrano il **QR** con la fotocamera del telefono, inseriscono nome e cognome e distribuiscono i punti delle doti.
+2. I giocatori inquadrano il **QR** con la fotocamera del telefono, inseriscono nome e cognome, scelgono il proprio **volto** (selfie, foto dalla galleria o avatar emoji) e distribuiscono i punti delle doti.
 3. Dal computer puoi cambiare settore ai tributi, aggiungere tributi con nomi scelti da voi o riempire i posti liberi con tributi casuali.
 4. Scegli la durata dei turni e premi **Inizia i Giochi**.
 
@@ -73,10 +75,11 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 1. Sul telefono scegli cosa fare: spostarti, cercare risorse, nasconderti o andare a caccia. Il primo giorno decidi se correre al Monolite, arraffare qualcosa ai margini o fuggire subito.
 2. Se incontri un altro tributo hai pochi secondi per scegliere: **Attacca**, **Fuggi** o **Proponi alleanza**. Anche l'altro sceglie nello stesso momento.
 3. Guardate la **cronaca** sullo schermo grande. A fine notte un rintocco annuncia i caduti.
+4. Alla fine di ogni fase compare il **resoconto** con tutto quello che è successo: rileggetelo con calma e premete **Continua** (o Invio) quando siete pronti.
 
 Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi scatta il **richiamo finale** al Monolite. Vince l'ultimo in piedi.
 
-Durante la cronaca, il pulsante **»** in alto a destra salta al termine del racconto (o chiude in anticipo il turno), **♪** attiva o spegne l'audio. Anche la freccia → della tastiera manda avanti la cronaca.
+In alto a destra: **Cronaca: lenta / normale / veloce** cambia la velocità del racconto, **♪** attiva o spegne l'audio, **»** salta al resoconto (o chiude in anticipo il turno). La freccia → della tastiera passa alla frase successiva.
 
 ## Problemi comuni
 

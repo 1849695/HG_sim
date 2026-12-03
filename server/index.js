@@ -41,8 +41,18 @@ app.get('/', (req, res) => res.redirect('/host/'));
 app.get('/play', (req, res) => res.redirect('/play/'));
 app.get('/host', (req, res) => res.redirect('/host/'));
 
+// foto/avatar dei giocatori, tenute in memoria: id tributo -> { mime, buf }
+const avatars = new Map();
+app.get('/avatar/:id', (req, res) => {
+  const a = avatars.get(req.params.id);
+  if (!a) return res.status(404).end();
+  res.set('Content-Type', a.mime);
+  res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  res.send(a.buf);
+});
+
 const server = http.createServer(app);
-const io = new Server(server);
+const io = new Server(server, { maxHttpBufferSize: 2e6 });
 
 const game = new Game();
 const joinUrl = `http://${lanAddress()}:${PORT}/play/`;
@@ -114,11 +124,15 @@ io.on('connection', (socket) => {
     const settings = { ...game.settings };
     game.reset();
     game.settings = settings;
+    const oldAvatars = new Map(avatars);
+    avatars.clear();
     for (const h of humans) {
       const t = game.addHuman(h);
       t.token = h.token;
       t.stats = h.stats;
       t.ready = h.ready;
+      const av = oldAvatars.get(oldIds.get(h.token));
+      if (av) { avatars.set(t.id, av); game.setAvatar(t.id); }
       for (const [sid, tid] of playerSockets) if (tid === oldIds.get(h.token)) playerSockets.set(sid, t.id);
     }
   }));
@@ -145,6 +159,14 @@ io.on('connection', (socket) => {
   }));
   socket.on('player:choose', asPlayer((id, c) => {
     if (!game.submitAction(id, c)) throw new Error('Scelta non valida.');
+  }));
+  socket.on('player:avatar', asPlayer((id, dataUrl) => {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+    if (!m) throw new Error('Immagine non valida.');
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length > 400_000) throw new Error('Immagine troppo grande.');
+    avatars.set(id, { mime: m[1], buf });
+    game.setAvatar(id);
   }));
   socket.on('player:clash', asPlayer((id, c) => {
     if (!game.submitClash(id, c)) throw new Error('Scelta non valida.');

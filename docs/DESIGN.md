@@ -43,7 +43,8 @@ Ogni giorno ha due fasi: **Giorno** e **Notte**. Ogni fase:
 1. **Fase decisionale** (simultanea, segreta): ogni giocatore vivo sceglie sul telefono. Timer configurabile (default 2 minuti) che **si interrompe appena tutti hanno scelto**. Chi non risponde riceve una scelta automatica coerente con le sue doti.
 2. **Risoluzione**: movimenti, zone che si sigillano, ricerca, riposo, eventi dell'arena, incontri.
 3. **Round di scontro** (solo se un giocatore vero incontra qualcuno): entrambi scelgono in contemporanea **Attacca / Fuggi / Proponi alleanza** (default 30 s).
-4. **Cronaca**: lo schermo grande racconta gli eventi uno alla volta, la mappa si aggiorna, i caduti scompaiono con un colpo di cannone. A fine notte, il **memoriale** mostra i caduti del giorno.
+4. **Cronaca**: lo schermo grande racconta gli eventi uno alla volta, con calma (da 4 a 8 secondi per frase, velocità lenta/normale/veloce), la mappa si aggiorna, i caduti scompaiono con un colpo di cannone. A fine notte, il **memoriale** mostra i caduti del giorno.
+5. **Resoconto**: alla fine di ogni fase compare l'elenco completo di tutto ciò che è successo, con caduti e alleanze. Resta aperto finché qualcuno preme **Continua**, così chi si è perso qualcosa può rileggere.
 
 ### Azioni disponibili
 
@@ -70,11 +71,20 @@ Combattimento: Forza×2 + Agilità + arma + salute/25 + alleati vicini + dado. L
 - **Richiamo finale**: quando restano 5 tributi o al Giorno 6, tutti vengono portati al Monolite, le alleanze si spezzano e gli scontri diventano quasi certi.
 - Vince l'ultimo in vita. Una partita dura in media **7 giorni (14 fasi)**: con turni da 2 minuti, circa 45-60 minuti.
 
-## 6. Eliminati come sponsor
+## 6. Volti dei giocatori
+
+Ogni giocatore vero può dare un volto al proprio tributo dalla schermata delle doti:
+- **Selfie**: apre la fotocamera frontale del telefono (input file con `capture="user"`, funziona anche senza HTTPS).
+- **Galleria**: una foto o uno sticker salvato nel rullino.
+- **Crea il tuo**: un piccolo avatar emoji con tono della pelle e colore di sfondo.
+
+L'immagine viene ritagliata quadrata sul telefono (320×320, JPEG) e tenuta in memoria dal server. Il volto compare sulla pedina della mappa, accanto al nome in ogni frase della cronaca, in grande nella carta dell'evento corrente, nel resoconto, nel memoriale, nell'elenco dei tributi e sulla schermata del vincitore. Le foto non vengono salvate su disco: alla chiusura del server spariscono.
+
+## 7. Eliminati come sponsor
 
 Un giocatore vero eliminato resta coinvolto: **una volta al giorno** può mandare un regalo (kit medico, razioni, arma) a un tributo vivo. Arriva all'inizio del turno successivo con un drone e compare nella cronaca.
 
-## 7. Schermo principale (estetica)
+## 8. Schermo principale (estetica)
 
 - Tono: notturno, cinematografico. Oro brunito su nero, braci rosse, grana leggera. Font: Cinzel (titoli) e Inter (testo), serviti in locale.
 - **Lobby**: titolo grande, QR luminoso, 12 card dei settori con i due slot.
@@ -84,18 +94,18 @@ Un giocatore vero eliminato resta coinvolto: **una volta al giorno** può mandar
 - **Memoriale** a schermo intero con i ritratti dei caduti, uno per rintocco.
 - Audio sintetizzato (gong, cannone, ticchettio negli ultimi 5 secondi), disattivabile.
 
-## 8. Architettura
+## 9. Architettura
 
 - **Node.js + Express + Socket.IO**, nessun database, nessun passaggio di build.
 - Il server è l'unica fonte di verità; i client ricevono uno stato pubblico (main) o una vista privata (telefono). Le scelte degli altri non vengono mai inviate ai telefoni.
 - Riconnessione: il telefono salva un token nel browser e rientra nello stesso tributo se ricarica la pagina.
 - Il motore (`server/game.js`) non dipende dalla rete: `npm run simulate` gioca partite intere solo con bot per bilanciare.
 
-## 9. Domande aperte
+## 10. Domande aperte
 
 1. **[da decidere]** Modalità "regista": il main può lanciare eventi a mano (pioggia di rifornimenti, banchetto)?
 2. **[da decidere]** Doti fisse a 4 o aggiungere una quinta (es. Carisma per le alleanze)?
 3. **[da decidere]** Tradimento esplicito degli alleati (azione "Tradisci") oltre alla rottura automatica nel finale?
-4. **[da decidere]** Ritratti/avatar per i tributi (emoji, foto dal telefono, illustrazioni generate)?
+4. **[da decidere]** Avatar anche per i tributi automatici (illustrazioni o emoji casuali)?
 5. **[da decidere]** Musica di sottofondo e più varietà di testi (oggi circa 120 frasi).
 6. **[da decidere]** Versione online (giocatori in case diverse) oltre a quella in LAN.

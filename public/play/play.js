@@ -29,6 +29,12 @@ function send(ev, data) {
     res(r || {});
   }));
 }
+function avatarStyle(t) {
+  return t.avatar ? `style="background-image:url('${esc(t.avatar)}')"` : '';
+}
+function avatarDiv(t, cls = 'avatar') {
+  return `<div class="${cls} ${t.avatar ? 'has-img' : ''}" ${avatarStyle(t)}>${t.avatar ? '' : esc(t.name[0])}</div>`;
+}
 function vibrate(p) { try { navigator.vibrate?.(p); } catch { /* niente */ } }
 
 socket.on('static', (s) => { info = s; });
@@ -80,7 +86,12 @@ function renderStats() {
   const v = view;
   if (!draftStats || !v.me.ready) draftStats = draftStats || { ...v.me.stats };
   show('s-stats');
-  $('#stats-head').innerHTML = `<div class="avatar">${esc(v.me.name[0])}</div><div><div class="me-name">${esc(v.me.name)} ${esc(v.me.surname)}</div>
+  const fp = $('#face-preview');
+  if ($('#emoji-maker').hidden) {
+    fp.style.backgroundImage = v.me.avatar ? `url('${v.me.avatar}')` : '';
+    fp.textContent = v.me.avatar ? '' : v.me.name[0];
+  }
+  $('#stats-head').innerHTML = `${avatarDiv(v.me)}<div><div class="me-name">${esc(v.me.name)} ${esc(v.me.surname)}</div>
     <div class="muted small">Settore ${v.me.sector ?? '?'} · ${esc(info?.sectors.find((s) => s.id === v.me.sector)?.name || '')}</div></div>`;
   $('#s-stats').classList.toggle('ready', v.me.ready);
   drawStats();
@@ -120,7 +131,7 @@ function statusCard(v) {
   me.allyNames.forEach((n) => tags.push(`<span class="tag ally">🤝 ${esc(n)}</span>`));
   if (me.zoneClosing) tags.push('<span class="tag warn">La tua zona si sigilla al tramonto!</span>');
   if (me.kills) tags.push(`<span class="tag">${me.kills} eliminazioni</span>`);
-  return `<div class="status-top"><div class="avatar">${esc(me.name[0])}</div><div><b>${esc(me.name)} ${esc(me.surname)}</b>
+  return `<div class="status-top">${avatarDiv(me)}<div><b>${esc(me.name)} ${esc(me.surname)}</b>
       <div class="muted small">Settore ${me.sector}</div></div></div>
     <div class="bars"><span>Salute</span><div class="bar hp"><i style="width:${me.hp}%;background-position:${100 - me.hp}% 0"></i></div><span>${me.hp}</span>
       <span>Energia</span><div class="bar en"><i style="width:${me.energy}%"></i></div><span>${me.energy}</span></div>
@@ -177,7 +188,7 @@ function renderClash() {
   show('s-clash');
   const o = c.opponent;
   const desc = [`Settore ${o.sector}`, o.weapon ? `impugna: ${o.weapon}` : 'sembra disarmato', o.hp < 50 ? 'è ferito' : 'sembra in forze'];
-  $('#c-opp').innerHTML = `<div class="oname" style="${o.isHuman ? `color:${o.color}` : ''}">${esc(o.name)} ${esc(o.surname)}</div><div class="odesc">${desc.join(' · ')}</div>`;
+  $('#c-opp').innerHTML = `${o.avatar ? `<div class="opp-face" style="background-image:url('${esc(o.avatar)}')"></div>` : ''}<div class="oname" style="${o.isHuman ? `color:${o.color}` : ''}">${esc(o.name)} ${esc(o.surname)}</div><div class="odesc">${desc.join(' · ')}</div>`;
   $('#s-clash').classList.toggle('picked', !!c.chosen);
   const labels = { attacca: 'Attacca', fuggi: 'Fuggi', alleanza: 'Proponi alleanza' };
   $('#c-wait').innerHTML = c.chosen ? `<div class="muted small caps">Hai scelto</div><div class="big">${labels[c.chosen]}</div><p>Il destino si deciderà sullo schermo grande.</p>` : '';
@@ -200,7 +211,7 @@ function renderDead() {
   }
   if (sponsorTarget && !sp.targets.find((t) => t.id === sponsorTarget)) sponsorTarget = null;
   $('#d-sponsor').innerHTML = `<h2>Diventa sponsor</h2><p class="muted small">Una volta al giorno puoi inviare un regalo a un tributo ancora in vita.</p>
-    <div class="sponsor-list">${sp.targets.map((t) => `<div class="sp ${sponsorTarget === t.id ? 'sel' : ''}" data-sp="${t.id}"><span class="d" style="${t.color ? `background:${t.color}` : ''}">${esc(t.name[0])}</span>
+    <div class="sponsor-list">${sp.targets.map((t) => `<div class="sp ${sponsorTarget === t.id ? 'sel' : ''}" data-sp="${t.id}"><span class="d ${t.avatar ? 'has-img' : ''}" style="${t.color ? `background-color:${t.color};` : ''}${t.avatar ? `background-image:url('${esc(t.avatar)}')` : ''}">${t.avatar ? '' : esc(t.name[0])}</span>
       <span>${esc(t.name)}</span><span class="hp">S${t.sector} · ${t.hp}♥</span></div>`).join('')}</div>
     ${sponsorTarget ? `<div class="gifts"><button class="gift" data-gift="kit">Kit medico</button><button class="gift" data-gift="razioni">Razioni</button><button class="gift" data-gift="arma">Arma</button></div>` : ''}`;
 }
@@ -233,3 +244,92 @@ setInterval(() => {
     el.classList.toggle('idle', !active);
   }
 }, 250);
+
+// ---------- volto: selfie, galleria o avatar emoji ----------
+const SIZE = 320;
+function squareCanvas() {
+  const c = document.createElement('canvas');
+  c.width = SIZE;
+  c.height = SIZE;
+  return c;
+}
+async function uploadCanvas(c) {
+  const data = c.toDataURL('image/jpeg', 0.85);
+  const r = await send('player:avatar', data);
+  if (r.ok) toast('Volto salvato!');
+}
+async function fromFile(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = squareCanvas();
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = (img.naturalWidth - side) / 2;
+    const sy = (img.naturalHeight - side) / 2;
+    c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, SIZE, SIZE);
+    await uploadCanvas(c);
+  } catch {
+    toast('Non riesco a leggere questa immagine.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+for (const id of ['#face-camera', '#face-gallery']) {
+  $(id).addEventListener('change', (e) => { fromFile(e.target.files[0]); e.target.value = ''; });
+}
+
+const PEOPLE = ['🧑', '👩', '👨', '🧔', '👱', '👩‍🦰', '👨‍🦰', '👩‍🦱', '👨‍🦱', '👩‍🦳', '👨‍🦲', '🧕', '👸', '🤴', '🥷', '🧙', '🧝', '🦸'];
+const OTHERS = ['😎', '🤠', '🤓', '😈', '💀', '👽', '🤖', '🦊', '🐺', '🦁', '🐯', '🐻', '🐼', '🐸', '🦅', '🐉', '🔥', '⚡'];
+const TONES = ['', '🏻', '🏼', '🏽', '🏾', '🏿'];
+const BGS = ['#ff4d4d', '#ffb020', '#6be05b', '#2fe0c2', '#38b6ff', '#6c7bff', '#b05cff', '#ff5cc8', '#1d222c', '#f3e7c9'];
+const maker = { emoji: PEOPLE[0], tone: 0, bg: null };
+
+function withTone(e, tone) {
+  if (!PEOPLE.includes(e) || !TONES[tone]) return e;
+  const chars = [...e];
+  chars.splice(1, 0, TONES[tone]);
+  return chars.join('');
+}
+function drawMaker() {
+  const bg = maker.bg || view?.me.color || '#d8b45a';
+  $('#emoji-grid').innerHTML = [...PEOPLE, ...OTHERS].map((e) => `<button type="button" data-emoji="${e}" class="${e === maker.emoji ? 'sel' : ''}">${withTone(e, maker.tone)}</button>`).join('');
+  const tones = TONES.map((t, i) => `<button type="button" data-tone="${i}" class="${i === maker.tone ? 'sel' : ''}" style="background:${['#ffcc4d', '#f7dece', '#f3d2a2', '#d5ab88', '#af7e57', '#7c533e'][i]}"></button>`).join('');
+  const bgs = BGS.map((c) => `<button type="button" data-bg="${c}" class="${c === bg ? 'sel' : ''}" style="background:${c}"></button>`).join('');
+  $('#swatches').innerHTML = `${tones}<span style="width:100%"></span>${bgs}`;
+  const fp = $('#face-preview');
+  fp.style.backgroundImage = '';
+  fp.style.background = bg;
+  fp.style.fontSize = '3.4rem';
+  fp.textContent = withTone(maker.emoji, maker.tone);
+}
+$('#face-emoji-btn').onclick = () => {
+  const m = $('#emoji-maker');
+  m.hidden = !m.hidden;
+  if (!m.hidden) drawMaker();
+  else { $('#face-preview').style.cssText = ''; renderStats(); }
+};
+$('#emoji-maker').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.emoji) maker.emoji = b.dataset.emoji;
+  if (b.dataset.tone) maker.tone = Number(b.dataset.tone);
+  if (b.dataset.bg) maker.bg = b.dataset.bg;
+  if (b.id === 'emoji-save') {
+    const c = squareCanvas();
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = maker.bg || view?.me.color || '#d8b45a';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.font = `${SIZE * 0.68}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(withTone(maker.emoji, maker.tone), SIZE / 2, SIZE * 0.55);
+    $('#emoji-maker').hidden = true;
+    $('#face-preview').style.cssText = '';
+    await uploadCanvas(c);
+    return;
+  }
+  drawMaker();
+});

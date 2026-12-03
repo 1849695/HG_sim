@@ -15,8 +15,11 @@ function fill(tpl, map) {
 const L = {
   monoliteLoot: [
     '{A} si getta tra le casse del Monolite e ne esce con {item}.',
-    '{A} scatta dalla piattaforma più veloce di tutti e afferra {item}.',
+    '{A} scatta dalla piattaforma e afferra {item} al volo.',
     '{A} rotola sotto una pioggia di zaini e riemerge stringendo {item}.',
+    '{A} si fa largo a spallate fino alle casse e strappa {item} da una rastrelliera.',
+    'Tra urla e polvere, {A} raggiunge il Monolite e trova {item}.',
+    '{A} scavalca una cassa rovesciata e si impossessa di {item}.',
   ],
   monoliteEmpty: [
     '{A} raggiunge il Monolite, ma trova solo casse sventrate.',
@@ -185,10 +188,19 @@ export function hazardInfo(key) {
   return HAZARDS[key];
 }
 
+// "mazzo" per ogni tipo di frase: le varianti escono tutte prima di ripetersi
+const decks = {};
+function draw(rng, kind, arr) {
+  if (!decks[kind] || !decks[kind].length) {
+    decks[kind] = arr.map((_, i) => i).sort(() => rng() - 0.5);
+  }
+  return arr[decks[kind].pop()];
+}
+
 export function line(rng, kind, a, b, extra = {}) {
   const arr = L[kind];
   if (!arr) return `[${kind}]`;
-  return fill(pick(rng, arr), { A: a ? T(a) : '', B: b ? T(b) : '', ...extra });
+  return fill(draw(rng, kind, arr), { A: a ? T(a) : '', B: b ? T(b) : '', ...extra });
 }
 
 export function hazardLine(rng, key, part, a, extra = {}) {

@@ -1,5 +1,5 @@
 // Schermo principale: lobby, mappa, cronaca, memoriale e fine partita.
-import { esc, renderNames, initials, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
+import { esc, renderNames, initials, face, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
 import { ArenaMap } from './map.js';
 
 const socket = io();
@@ -114,7 +114,7 @@ function renderLobby() {
       const opts = info.sectors.map((s) => `<option value="${s.id}"${s.id === t.sector ? ' selected' : ''}>S${s.id}</option>`).join('');
       const tag = t.isHuman ? (t.ready ? '<span class="tag ready">pronto</span>' : '<span class="tag">sceglie</span>') : '';
       return `<div class="slot ${t.isHuman ? 'human' : 'bot'}" style="${t.isHuman ? `--c:${t.color}` : ''}">
-        <span class="dot">${esc(initials(t))}</span>
+        ${face(t, 'dot')}
         <span class="nm">${esc(t.name)} ${esc(t.surname)}</span>${tag}
         <select data-sector="${t.id}" title="Cambia settore">${opts}</select>
         <button class="x" data-remove="${t.id}" title="Rimuovi">×</button>
@@ -249,7 +249,7 @@ function renderRoster(aliveSet, hideKills = false) {
     const hpc = hp > 60 ? '#8fd18a' : hp > 30 ? '#e6c25a' : '#e2533b';
     return `<div class="rt ${t.isHuman ? 'human' : ''} ${alive ? '' : 'dead'}" style="--hp:${hp};--hpc:${hpc};${t.isHuman ? `--c:${t.color}` : ''}" title="${esc(t.name)} ${esc(t.surname)}">
       <span class="sec">${t.sector}</span>${t.kills && !hideKills ? `<span class="kills">${t.kills}</span>` : ''}
-      <div class="av"><i>${esc(initials(t))}</i></div><div class="nm">${esc(t.name)}</div></div>`;
+      <div class="av">${face(t)}</div><div class="nm">${esc(t.name)}</div></div>`;
   }).join('');
 }
 
@@ -271,13 +271,27 @@ setInterval(() => {
 // ---------------- narrazione ----------------
 const sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); player.wake = () => { clearTimeout(t); r(); }; });
 
+// velocità della cronaca (si cambia dal pulsante in alto, viene ricordata dal browser)
+const SPEEDS = [['lenta', 1.5], ['normale', 1], ['veloce', 0.6]];
+let speedIdx = 1;
+try { const v = Number(localStorage.getItem('arena-speed')); if (v >= 0 && v < SPEEDS.length) speedIdx = v; } catch { /* niente */ }
+function updateSpeedButton() { $('#btn-speed').textContent = `Cronaca: ${SPEEDS[speedIdx][0]}`; }
+updateSpeedButton();
+$('#btn-speed').onclick = () => {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  try { localStorage.setItem('arena-speed', String(speedIdx)); } catch { /* niente */ }
+  updateSpeedButton();
+};
+
 function durationFor(e) {
   const words = e.text.split(/\s+/).length;
-  if (e.kind === 'memorial') return 3500 + e.ids.length * 900;
-  if (e.kind === 'winner') return 6000;
-  if (e.kind === 'phase') return 3800;
-  if (e.important || e.kind === 'death') return 2600 + words * 140;
-  return 1300 + words * 70;
+  let ms;
+  if (e.kind === 'memorial') ms = 4500 + e.ids.length * 1200;
+  else if (e.kind === 'winner') ms = 7000;
+  else if (e.kind === 'phase') ms = 5000 + words * 60;
+  else if (e.important || e.kind === 'death') ms = 4500 + words * 170;
+  else ms = 3200 + words * 110;
+  return ms * SPEEDS[speedIdx][1];
 }
 
 async function playNarration(n) {
@@ -321,6 +335,7 @@ async function playNarration(n) {
   draw();
   map.highlight([]);
   $('#memorial').classList.remove('show');
+  await showSummary(n);
   player.running = false;
   socket.emit('host:narration-done', n.id);
   // se il server è già passato oltre, ridisegna
@@ -349,7 +364,11 @@ function showEvent(e) {
   cur.dataset.text = '1';
   cur.dataset.ev = JSON.stringify(e);
   const icon = KIND_ICON[e.kind] ? `<span class="icon">${KIND_ICON[e.kind]}</span>` : '';
-  cur.innerHTML = `${icon}<div class="txt">${renderNames(e.text, byId)}</div>`;
+  const people = (e.ids || []).map(byId).filter((t) => t && t.isHuman);
+  const faces = people.length && e.kind !== 'memorial'
+    ? `<div class="faces">${people.slice(0, 4).map((t) => face(t, `big ${(e.deaths || []).includes(t.id) ? 'fallen-face' : ''}`)).join('')}</div>` : '';
+  cur.classList.toggle('with-faces', !!faces);
+  cur.innerHTML = `${faces}<div class="cbody">${icon}<div class="txt">${renderNames(e.text, byId)}</div></div>`;
 }
 
 function showFeed(e) {
@@ -367,7 +386,7 @@ async function showMemorial(e) {
     const t = byId(id);
     const sec = info.sectors.find((s) => s.id === t.sector);
     return `<div class="card ${t.isHuman ? 'human' : ''}" style="animation-delay:${0.6 + i * 0.7}s;${t.isHuman ? `--c:${t.color}` : ''}">
-      <div class="portrait">${esc(initials(t))}</div><div class="name">${esc(t.name)} ${esc(t.surname)}</div>
+      ${face(t, 'portrait')}<div class="name">${esc(t.name)} ${esc(t.surname)}</div>
       <div class="sector">Settore ${t.sector} · ${esc(sec?.name || '')}</div></div>`;
   }).join('');
   m.innerHTML = `<div class="lead">${e.ids.length} ${e.ids.length === 1 ? 'rintocco' : 'rintocchi'} nel cielo</div><h2>I Caduti</h2><div class="fallen">${cards}</div>`;
@@ -380,7 +399,48 @@ async function showMemorial(e) {
   m.classList.remove('show');
 }
 
+// resoconto di fine fase: resta aperto finché qualcuno preme Continua
+function showSummary(n) {
+  const box = $('#summary');
+  const deaths = n.events.filter((e) => e.deaths && e.deaths.length).flatMap((e) => e.deaths);
+  const allies = n.events.filter((e) => e.kind === 'ally');
+  const aliveAfter = player.alive.size;
+  const next = n.events.some((e) => e.kind === 'winner') ? 'Vai al vincitore'
+    : n.time === 'giorno' ? `Continua · Notte ${n.day}` : `Continua · Giorno ${n.day + 1}`;
+  const list = n.events.filter((e) => e.kind !== 'memorial').map((e) => {
+    const cls = e.deaths?.length ? 'death' : e.kind === 'phase' || e.kind === 'winner' ? 'phase' : e.important ? 'imp' : '';
+    return `<li class="${cls}">${renderNames(e.text, byId)}</li>`;
+  }).join('');
+  const fallen = deaths.map((id) => {
+    const t = byId(id);
+    return `<div class="sum-fallen ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">${face(t, 'd')}
+      <span><b>${esc(t.name)} ${esc(t.surname)}</b><small>Settore ${t.sector}</small></span></div>`;
+  }).join('') || '<p class="sum-empty">Nessun caduto in questa fase.</p>';
+  const al = allies.map((e) => `<div class="sum-line">${renderNames(e.text, byId)}</div>`).join('');
+  box.innerHTML = `<div class="sum-panel">
+    <header class="sum-head"><div><div class="sum-eyebrow">Resoconto</div><h2>${phaseLabel(n.day, n.time)}</h2></div>
+      <div class="sum-stats"><span><b>${deaths.length}</b> ${deaths.length === 1 ? 'caduto' : 'caduti'}</span><span><b>${aliveAfter}</b> in vita</span></div></header>
+    <div class="sum-body">
+      <ol class="sum-events">${list}</ol>
+      <aside class="sum-side"><h3>Caduti</h3>${fallen}${al ? `<h3>Alleanze</h3>${al}` : ''}</aside>
+    </div>
+    <footer class="sum-foot"><span class="muted">Rileggete con calma. Si prosegue quando premete Continua.</span>
+      <button class="btn gold" id="sum-continue">${next}</button></footer>
+  </div>`;
+  box.classList.add('show');
+  return new Promise((resolve) => {
+    const done = () => {
+      box.classList.remove('show');
+      player.summaryDone = null;
+      resolve();
+    };
+    player.summaryDone = done;
+    $('#sum-continue').onclick = done;
+  });
+}
+
 $('#btn-skip').onclick = () => {
+  if (player.summaryDone) { player.summaryDone(); return; }
   if (player.running) {
     player.skip = true;
     player.wake?.();
@@ -394,6 +454,7 @@ $('#btn-audio').onclick = (e) => {
   if (audio.on) ac();
 };
 document.addEventListener('keydown', (e) => {
+  if (player.summaryDone && (e.key === 'Enter' || e.key === 'ArrowRight')) { player.summaryDone(); return; }
   if (e.key === 'ArrowRight' && player.running) player.wake?.();
 });
 
@@ -403,7 +464,7 @@ function renderEnded() {
   if (!w) return;
   const sec = info.sectors.find((s) => s.id === w.sector);
   $('#winner').style.cssText = w.isHuman ? `--c:${w.color}` : '';
-  $('#winner').innerHTML = `<div class="crown">Vincitore dei Giochi</div><div class="wname">${esc(w.name)} ${esc(w.surname)}</div>
+  $('#winner').innerHTML = `${w.isHuman ? face(w, 'wface') : ''}<div class="crown">Vincitore dei Giochi</div><div class="wname">${esc(w.name)} ${esc(w.surname)}</div>
     <div class="wsub">Settore ${w.sector} · ${esc(sec?.name || '')} · ${w.kills} ${w.kills === 1 ? 'eliminazione' : 'eliminazioni'}</div>`;
   const ranked = [...state.tributes].sort((a, b) => (b.alive ? 1e9 : b.deathOrder) - (a.alive ? 1e9 : a.deathOrder));
   $('#ranking').innerHTML = ranked.map((t, i) => `<div class="rank ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">

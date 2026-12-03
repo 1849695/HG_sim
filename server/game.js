@@ -194,6 +194,13 @@ export class Game {
     return true;
   }
 
+  setAvatar(id) {
+    const t = this.byId(id);
+    if (!t || !t.isHuman) return;
+    t.avatarV = (t.avatarV || 0) + 1;
+    this.touch();
+  }
+
   setSector(id, sector) {
     const t = this.byId(id);
     sector = Number(sector);
@@ -842,7 +849,8 @@ export class Game {
     this.phase = 'narration';
     this.clashes = [];
     // margine di sicurezza: se lo schermo principale non risponde, si va avanti da soli
-    this.timerEnd = this.now() + 6000 + P.events.length * 4500;
+    // (il resoconto aspetta il pulsante Continua, quindi il margine è ampio)
+    this.timerEnd = this.now() + 30 * 60 * 1000;
     this.touch();
   }
 
@@ -905,6 +913,7 @@ export class Game {
       weapon: w ? w.label : null,
       items: t.items.map((i) => WEAPON_BY_ID[i]?.label || SUPPLIES[i]?.label || i),
       connected: t.connected,
+      avatar: t.avatarV ? `/avatar/${t.id}?v=${t.avatarV}` : null,
       diedAt: t.diedAt,
       deathOrder: t.deathOrder,
       cause: t.cause,
@@ -940,7 +949,7 @@ export class Game {
     if (clash) {
       const opp = this.byId(clash.a === id ? clash.b : clash.a);
       clashView = {
-        opponent: { name: opp.name, surname: opp.surname, sector: opp.sector, isHuman: opp.isHuman, color: opp.color, weapon: weaponOf(opp)?.label || null, hp: opp.hp },
+        opponent: { avatar: this.publicTribute(opp).avatar, name: opp.name, surname: opp.surname, sector: opp.sector, isHuman: opp.isHuman, color: opp.color, weapon: weaponOf(opp)?.label || null, hp: opp.hp },
         chosen: clash.choices[id] || null,
       };
     }
@@ -966,7 +975,7 @@ export class Game {
       waitingClash: this.phase === 'clash' && !clash,
       report: (this.reports.get(id) || []).map((s) => this.resolveNames(s)),
       sponsor: !t.alive && this.phase !== 'ended'
-        ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ id: x.id, name: `${x.name} ${x.surname}`, sector: x.sector, hp: x.hp, color: x.color })) }
+        ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${x.name} ${x.surname}`, sector: x.sector, hp: x.hp, color: x.color })) }
         : null,
       winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${w.name} ${w.surname}`, sector: w.sector }; })() : null,
       placement: !t.alive && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,
