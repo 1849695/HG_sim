@@ -147,3 +147,12 @@ input:focus { outline: none; border-color: var(--gold); }
 .avatar.has-img, .opp-face, .sp .d.has-img { background-size: cover; background-position: center; color: transparent; }
 .opp-face { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto 8px; display: grid; place-items: center; font-family: var(--serif); font-size: 2.2rem; font-weight: 900; color: #111;
   background-color: #6f747d; box-shadow: 0 0 0 3px rgba(226,83,59,.7), 0 0 40px rgba(226,83,59,.35); }
+.style-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.style-tabs button { flex: none; padding: 8px 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,.12); background: var(--panel-2); font-size: .85rem; cursor: pointer; }
+.style-tabs button.sel { border-color: var(--me); background: color-mix(in srgb, var(--me) 20%, var(--panel-2)); }
+.av-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.av-grid button { aspect-ratio: 1; padding: 0; border-radius: 50%; overflow: hidden; border: 3px solid transparent; background: var(--panel-2); cursor: pointer; }
+.av-grid button.sel { border-color: #fff; box-shadow: 0 0 18px color-mix(in srgb, var(--me) 60%, transparent); }
+.av-grid img { width: 100%; height: 100%; display: block; }
+.face-preview { background-size: cover !important; background-position: center !important; }
+.avatar.has-img, .sp .d.has-img, .opp-face { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }

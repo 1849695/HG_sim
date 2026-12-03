@@ -1,5 +1,7 @@
 // Disegno della mappa dell'arena in SVG e posizionamento delle pedine.
 
+import { terrainFilter, drawTerrain, drawBorders } from './terrain.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const C = 500; // centro
 const R0 = 128; // raggio della zona centrale
@@ -99,7 +101,7 @@ function patterns(defs) {
   }
   // sigillo rosso per le zone chiuse
   mk('tex-sealed', 16, (p) => {
-    el('rect', { width: 16, height: 16, fill: 'rgba(120,10,10,0.55)' }, p);
+    el('rect', { width: 16, height: 16, fill: 'rgba(60,8,6,0.7)' }, p);
     el('path', { d: 'M-4 4 l8 -8 M0 16 l16 -16 M12 20 l8 -8', stroke: 'rgba(255,80,60,0.6)', 'stroke-width': 2 }, p);
   });
 }
@@ -118,6 +120,7 @@ export class ArenaMap {
     s.setAttribute('viewBox', '0 0 1000 1000');
     s.innerHTML = '';
     const defs = el('defs', {}, s);
+    this.defs = defs;
     patterns(defs);
     const g1 = el('radialGradient', { id: 'dome', cx: '50%', cy: '50%', r: '50%' }, defs);
     el('stop', { offset: '82%', 'stop-color': '#000', 'stop-opacity': 0 }, g1);
@@ -143,21 +146,22 @@ export class ArenaMap {
     el('circle', { cx: C, cy: C, r: R2 + 4, fill: 'none', stroke: 'rgba(120,200,255,0.25)', 'stroke-width': 6, filter: 'url(#glow)', class: 'forcefield' }, s);
 
     const world = el('g', { 'clip-path': 'url(#arenaClip)' }, s);
+    terrainFilter(defs);
+    const helpers = { C, R0, R1, R2, pt, annular };
+    const terrain = el('g', { filter: 'url(#terrainFx)', class: 'terrain' }, world);
+    drawTerrain(terrain, this.zones, this.geo, helpers);
+    drawBorders(el('g', { class: 'borders' }, world), this.zones, this.geo, helpers);
     this.zoneEls = {};
+    const overlays = el('g', { class: 'zone-overlays' }, world);
     for (const z of this.zones) {
       const g = this.geo[z.id];
-      const grp = el('g', { class: 'zone', 'data-zone': z.id }, world);
-      if (z.ring === 0) {
-        el('circle', { cx: C, cy: C, r: R0, fill: `url(#tex-${z.biome})`, class: 'zone-shape' }, grp);
-      } else {
-        el('path', { d: g.path, fill: `url(#tex-${z.biome})`, class: 'zone-shape' }, grp);
-      }
-      const seal = z.ring === 0
-        ? el('circle', { cx: C, cy: C, r: R0, class: 'zone-seal', fill: 'url(#tex-sealed)' }, grp)
-        : el('path', { d: g.path, class: 'zone-seal', fill: 'url(#tex-sealed)' }, grp);
-      const outline = z.ring === 0
-        ? el('circle', { cx: C, cy: C, r: R0, class: 'zone-outline' }, grp)
-        : el('path', { d: g.path, class: 'zone-outline' }, grp);
+      const grp = el('g', { class: 'zone', 'data-zone': z.id }, overlays);
+      const shape = (cls, fill) => (z.ring === 0
+        ? el('circle', { cx: C, cy: C, r: R0, class: cls, fill }, grp)
+        : el('path', { d: g.path, class: cls, fill }, grp));
+      shape('zone-flash', '#ff8a3c');
+      const seal = shape('zone-seal', 'url(#tex-sealed)');
+      const outline = shape('zone-outline', 'none');
       this.zoneEls[z.id] = { grp, seal, outline };
     }
     // il Monolite
@@ -254,9 +258,13 @@ export class ArenaMap {
         tok.classList.add('photo');
         tok.querySelector('.tok-body').setAttribute('r', 19);
         tok.querySelector('.tok-halo').setAttribute('r', 25);
-        tok.querySelector('image')?.remove();
-        const im = el('image', { href: t.avatar, x: -18, y: -18, width: 36, height: 36, 'clip-path': 'url(#tokclip)', preserveAspectRatio: 'xMidYMid slice' }, tok);
-        im.classList.add('tok-img');
+        // la foto riempie il cerchio tramite un pattern: resta centrata qualunque sia la trasformazione
+        const pid = `avp-${t.id}`;
+        this.svg.querySelector(`#${pid}`)?.remove();
+        const pat = el('pattern', { id: pid, patternContentUnits: 'objectBoundingBox', width: 1, height: 1 }, this.defs);
+        el('image', { href: t.avatar, x: 0, y: 0, width: 1, height: 1, preserveAspectRatio: 'xMidYMid slice' }, pat);
+        tok.querySelector('.tok-body').setAttribute('fill', `url(#${pid})`);
+        tok.querySelector('.tok-body').style.fill = `url(#${pid})`;
       }
       const alive = aliveSet.has(t.id);
       if (alive && pos[t.id]) {

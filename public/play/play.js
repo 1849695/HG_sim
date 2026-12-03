@@ -281,54 +281,51 @@ for (const id of ['#face-camera', '#face-gallery']) {
   $(id).addEventListener('change', (e) => { fromFile(e.target.files[0]); e.target.value = ''; });
 }
 
-const PEOPLE = ['🧑', '👩', '👨', '🧔', '👱', '👩‍🦰', '👨‍🦰', '👩‍🦱', '👨‍🦱', '👩‍🦳', '👨‍🦲', '🧕', '👸', '🤴', '🥷', '🧙', '🧝', '🦸'];
-const OTHERS = ['😎', '🤠', '🤓', '😈', '💀', '👽', '🤖', '🦊', '🐺', '🦁', '🐯', '🐻', '🐼', '🐸', '🦅', '🐉', '🔥', '⚡'];
-const TONES = ['', '🏻', '🏼', '🏽', '🏾', '🏿'];
-const BGS = ['#ff4d4d', '#ffb020', '#6be05b', '#2fe0c2', '#38b6ff', '#6c7bff', '#b05cff', '#ff5cc8', '#1d222c', '#f3e7c9'];
-const maker = { emoji: PEOPLE[0], tone: 0, bg: null };
+// avatar illustrati generati dal server (stili DiceBear con licenza libera)
+const STYLES = [
+  ['adventurer', 'Avventura'], ['lorelei', 'Ritratto'], ['avataaars', 'Cartoon'], ['notionists', 'Schizzo'], ['micah', 'Pastello'],
+  ['personas', 'Persona'], ['big-smile', 'Sorriso'], ['toon-head', 'Toon'], ['fun-emoji', 'Faccina'],
+];
+const BGS = ['ff4d4d', 'ffb020', 'ffe23d', '6be05b', '2fe0c2', '38b6ff', '6c7bff', 'b05cff', 'ff5cc8', 'f3e7c9', '2a2f3a'];
+const maker = { style: 'adventurer', seeds: [], seed: null, bg: null };
+const rnd = () => Math.random().toString(36).slice(2, 9);
+function reroll() { maker.seeds = Array.from({ length: 9 }, rnd); maker.seed = maker.seeds[0]; }
+function bgHex() { return maker.bg || (view?.me.color || '#d8b45a').replace('#', ''); }
+function avUrl(seed) { return `/api/avatar/${maker.style}/${encodeURIComponent(seed)}?bg=${bgHex()}`; }
 
-function withTone(e, tone) {
-  if (!PEOPLE.includes(e) || !TONES[tone]) return e;
-  const chars = [...e];
-  chars.splice(1, 0, TONES[tone]);
-  return chars.join('');
-}
 function drawMaker() {
-  const bg = maker.bg || view?.me.color || '#d8b45a';
-  $('#emoji-grid').innerHTML = [...PEOPLE, ...OTHERS].map((e) => `<button type="button" data-emoji="${e}" class="${e === maker.emoji ? 'sel' : ''}">${withTone(e, maker.tone)}</button>`).join('');
-  const tones = TONES.map((t, i) => `<button type="button" data-tone="${i}" class="${i === maker.tone ? 'sel' : ''}" style="background:${['#ffcc4d', '#f7dece', '#f3d2a2', '#d5ab88', '#af7e57', '#7c533e'][i]}"></button>`).join('');
-  const bgs = BGS.map((c) => `<button type="button" data-bg="${c}" class="${c === bg ? 'sel' : ''}" style="background:${c}"></button>`).join('');
-  $('#swatches').innerHTML = `${tones}<span style="width:100%"></span>${bgs}`;
+  $('#style-tabs').innerHTML = STYLES.map(([id, label]) => `<button type="button" data-style="${id}" class="${id === maker.style ? 'sel' : ''}">${label}</button>`).join('');
+  $('#av-grid').innerHTML = maker.seeds.map((sd) => `<button type="button" data-seed="${sd}" class="${sd === maker.seed ? 'sel' : ''}"><img src="${avUrl(sd)}" alt="" loading="lazy"></button>`).join('');
+  $('#swatches').innerHTML = BGS.map((c) => `<button type="button" data-bg="${c}" class="${c === bgHex() ? 'sel' : ''}" style="background:#${c}"></button>`).join('');
   const fp = $('#face-preview');
-  fp.style.backgroundImage = '';
-  fp.style.background = bg;
-  fp.style.fontSize = '3.4rem';
-  fp.textContent = withTone(maker.emoji, maker.tone);
+  fp.textContent = '';
+  fp.style.backgroundImage = `url('${avUrl(maker.seed)}')`;
 }
 $('#face-emoji-btn').onclick = () => {
   const m = $('#emoji-maker');
   m.hidden = !m.hidden;
-  if (!m.hidden) drawMaker();
-  else { $('#face-preview').style.cssText = ''; renderStats(); }
+  if (!m.hidden) { if (!maker.seeds.length) reroll(); drawMaker(); }
+  else renderStats();
 };
+$('#av-reroll').onclick = () => { reroll(); drawMaker(); };
 $('#emoji-maker').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
-  if (b.dataset.emoji) maker.emoji = b.dataset.emoji;
-  if (b.dataset.tone) maker.tone = Number(b.dataset.tone);
+  if (!b || b.id === 'av-reroll') return;
+  if (b.dataset.style) { maker.style = b.dataset.style; reroll(); }
+  if (b.dataset.seed) maker.seed = b.dataset.seed;
   if (b.dataset.bg) maker.bg = b.dataset.bg;
   if (b.id === 'emoji-save') {
-    const c = squareCanvas();
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = maker.bg || view?.me.color || '#d8b45a';
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    ctx.font = `${SIZE * 0.68}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(withTone(maker.emoji, maker.tone), SIZE / 2, SIZE * 0.55);
-    $('#emoji-maker').hidden = true;
-    $('#face-preview').style.cssText = '';
-    await uploadCanvas(c);
+    try {
+      const img = new Image();
+      img.src = avUrl(maker.seed);
+      await img.decode();
+      const c = squareCanvas();
+      c.getContext('2d').drawImage(img, 0, 0, SIZE, SIZE);
+      $('#emoji-maker').hidden = true;
+      await uploadCanvas(c);
+    } catch {
+      toast('Avatar non disponibile, riprova.');
+    }
     return;
   }
   drawMaker();

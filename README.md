@@ -53,9 +53,11 @@ Telefoni (stessa Wi-Fi): http://192.168.1.23:3000/play/
 ```
 
 1. Sul computer apri **http://localhost:3000** nel browser e mettilo a schermo intero (F11 / Ctrl+Cmd+F).
-2. I giocatori inquadrano il **QR** con la fotocamera del telefono, inseriscono nome e cognome, scelgono il proprio **volto** (selfie, foto dalla galleria o avatar emoji) e distribuiscono i punti delle doti.
+2. I giocatori inquadrano il **QR** con la fotocamera del telefono, inseriscono nome e cognome, scelgono il proprio **volto** (selfie, foto dalla galleria o avatar illustrato) e distribuiscono i punti delle doti.
 3. Dal computer puoi cambiare settore ai tributi, aggiungere tributi con nomi scelti da voi o riempire i posti liberi con tributi casuali.
 4. Scegli la durata dei turni e premi **Inizia i Giochi**.
+
+La musica parte al primo clic sulla pagina (i browser non permettono l'audio automatico) e cambia da sola con la situazione: lobby, bagno di sangue, giorno, notte, scontri, memoriale, richiamo finale e vittoria.
 
 Per chiudere il gioco premi `Ctrl+C` nel terminale.
 
@@ -79,7 +81,7 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 
 Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi scatta il **richiamo finale** al Monolite. Vince l'ultimo in piedi.
 
-In alto a destra: **Cronaca: lenta / normale / veloce** cambia la velocità del racconto, **♪** attiva o spegne l'audio, **»** salta al resoconto (o chiude in anticipo il turno). La freccia → della tastiera passa alla frase successiva.
+In alto a destra: **Cronaca: lenta / normale / veloce** cambia la velocità del racconto, **♪** attiva o spegne musica ed effetti, **»** salta al resoconto (o chiude in anticipo il turno). La freccia → della tastiera passa alla frase successiva.
 
 ## Problemi comuni
 
@@ -98,6 +100,19 @@ npm run simulate -- 300   # 300 partite per controllare il bilanciamento
 
 Il design del gioco è in [docs/DESIGN.md](docs/DESIGN.md); la guida tecnica (anche per Claude Code) è in [CLAUDE.md](CLAUDE.md).
 
-## Licenza
+## Licenza e crediti
 
-MIT. Vedi [LICENSE](LICENSE).
+Codice: MIT, vedi [LICENSE](LICENSE).
+
+- **Musica ed effetti sonori**: generati in tempo reale dal browser (Web Audio), nessun file audio esterno.
+- **Font**: Cinzel e Inter (SIL Open Font License), tramite Fontsource.
+- **Avatar illustrati** generati con [DiceBear](https://www.dicebear.com) (MIT). Stili e autori:
+  - Avventura: "Adventurer" di Lisa Wischofsky, CC BY 4.0
+  - Ritratto: "Lorelei" di Lisa Wischofsky, CC0 1.0
+  - Cartoon: "Avataaars" di Pablo Stanley, libero per uso personale e commerciale
+  - Schizzo: "Notionists" di Zoish, CC0 1.0
+  - Pastello: "Micah" di Micah Lanier, CC BY 4.0
+  - Persona: "Personas" di Draftbit, CC BY 4.0
+  - Sorriso: "Big Smile" di Ashley Seo, CC BY 4.0
+  - Toon: "Toon Head" di Johan Melin, CC BY 4.0
+  - Faccina: "Fun Emoji" di Davis Uche, CC BY 4.0

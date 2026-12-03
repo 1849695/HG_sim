@@ -76,7 +76,7 @@ Combattimento: Forza×2 + Agilità + arma + salute/25 + alleati vicini + dado. L
 Ogni giocatore vero può dare un volto al proprio tributo dalla schermata delle doti:
 - **Selfie**: apre la fotocamera frontale del telefono (input file con `capture="user"`, funziona anche senza HTTPS).
 - **Galleria**: una foto o uno sticker salvato nel rullino.
-- **Crea il tuo**: un piccolo avatar emoji con tono della pelle e colore di sfondo.
+- **Crea il tuo avatar**: avatar illustrati in 9 stili (DiceBear, licenze libere), con griglia di varianti casuali e colore di sfondo.
 
 L'immagine viene ritagliata quadrata sul telefono (320×320, JPEG) e tenuta in memoria dal server. Il volto compare sulla pedina della mappa, accanto al nome in ogni frase della cronaca, in grande nella carta dell'evento corrente, nel resoconto, nel memoriale, nell'elenco dei tributi e sulla schermata del vincitore. Le foto non vengono salvate su disco: alla chiusura del server spariscono.
 
@@ -93,6 +93,8 @@ Un giocatore vero eliminato resta coinvolto: **una volta al giorno** può mandar
 - **Cronaca** a destra: evento corrente grande, storico sotto; nomi dei giocatori nel loro colore.
 - **Memoriale** a schermo intero con i ritratti dei caduti, uno per rintocco.
 - Audio sintetizzato (gong, cannone, ticchettio negli ultimi 5 secondi), disattivabile.
+- **Colonna sonora generativa** (`public/host/music.js`): 8 atmosfere composte in tempo reale con Web Audio, che si alternano con dissolvenze di circa 4-5 secondi. Lobby (solenne), bagno di sangue (ostinato e tamburi), giorno (arpeggi), notte (bordone cupo e campane), scontro (battito cardiaco), richiamo finale (epico), memoriale (lento), vittoria (maggiore).
+- **Mappa realistica** (`public/host/terrain.js`): terreno disegnato con alberi, montagne innevate, lago e fiume, rovine, massi, paludi, strati del canyon; un filtro SVG aggiunge rilievo, bordi irregolari e grana. Si disegna una sola volta, le zone chiuse e gli eventi sono livelli sopra.
 
 ## 9. Architettura
 

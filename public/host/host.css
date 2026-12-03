@@ -151,15 +151,10 @@ body[data-phase="ended"] #ended { display: flex; }
   filter: drop-shadow(0 30px 60px rgba(0,0,0,.6)); }
 
 /* mappa */
-.zone-shape { transition: filter 1.5s; }
-.zone-outline { fill: none; stroke: rgba(0,0,0,.55); stroke-width: 3; }
 .zone-seal { opacity: 0; transition: opacity 1.2s; }
 .zone.sealed .zone-seal { opacity: 1; }
-.zone.sealed .zone-shape { filter: grayscale(.8) brightness(.55); }
 .zone.closing .zone-outline { stroke: var(--ember); stroke-width: 4; stroke-dasharray: 10 8; animation: march 1s linear infinite; }
 @keyframes march { to { stroke-dashoffset: -18; } }
-.zone.hazard .zone-shape { animation: hazard .9s ease-in-out 4; }
-@keyframes hazard { 50% { filter: brightness(1.8) sepia(1) hue-rotate(-30deg); } }
 .night-layer { opacity: 0; transition: opacity 2.5s; }
 #map.is-night .night-layer { opacity: 1; }
 .mono-glow { animation: breathe 4s ease-in-out infinite; transform-origin: 500px 500px; }
@@ -344,3 +339,11 @@ body[data-phase="ended"] #ended { display: flex; }
 .current .cbody { min-width: 0; }
 @keyframes popIn { from { transform: scale(.6); opacity: 0; } }
 .tok.photo .tok-text { display: none; }
+.tok.photo .tok-body { stroke: var(--c); stroke-width: 3; }
+
+.zone-outline { fill: none; stroke: transparent; stroke-width: 4; }
+.zone-flash { opacity: 0; }
+.zone.hazard .zone-flash { animation: hazard 1s ease-in-out 4; }
+@keyframes hazard { 50% { opacity: .45; } }
+.lobby-audio { position: absolute; top: 22px; right: 26px; z-index: 3; border: 1px solid var(--line); background: var(--panel); color: var(--gold-2); padding: 10px 16px; border-radius: 99px; cursor: pointer; font-size: .85rem; animation: pulse 2s infinite; }
+.face.has-img { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }

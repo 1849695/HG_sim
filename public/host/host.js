@@ -1,6 +1,7 @@
 // Schermo principale: lobby, mappa, cronaca, memoriale e fine partita.
 import { esc, renderNames, initials, face, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
 import { ArenaMap } from './map.js';
+import { Music } from './music.js';
 
 const socket = io();
 let info = null; // dati statici (settori, zone...)
@@ -19,6 +20,34 @@ function ac() {
   if (audio.ctx.state === 'suspended') audio.ctx.resume();
   return audio.ctx;
 }
+const music = new Music(ac);
+function startMusic() {
+  if (music.ready) return;
+  ac();
+  music.init();
+  music.setEnabled(audio.on);
+  $('#lobby-audio')?.remove();
+  updateMood();
+}
+document.addEventListener('pointerdown', startMusic);
+document.addEventListener('keydown', startMusic);
+
+// sceglie l'atmosfera musicale in base a ciò che succede
+function updateMood() {
+  if (!state) return;
+  let mood;
+  const day = player.running ? player.nDay : state.day;
+  const time = player.running ? player.nTime : state.time;
+  if (player.memorial) mood = 'memorial';
+  else if (player.winner || (state.phase === 'ended' && !player.running)) mood = 'victory';
+  else if (state.phase === 'lobby') mood = 'lobby';
+  else if (state.phase === 'clash' && !player.running) mood = 'clash';
+  else if (state.finalCall) mood = 'final';
+  else if (day === 1 && time === 'giorno') mood = 'bloodbath';
+  else mood = time === 'notte' ? 'night' : 'day';
+  music.setMood(mood);
+}
+
 function boom() {
   if (!audio.on) return;
   const c = ac();
@@ -81,6 +110,8 @@ socket.on('host:state', (s) => {
   if (s.phase === 'lobby') renderLobby();
   if (['action', 'clash', 'narration'].includes(s.phase) || player.running) renderArena(prevPhase);
   if (s.phase === 'ended' && !player.running) renderEnded();
+  if (s.phase === 'lobby') player.winner = false;
+  updateMood();
 });
 
 function send(ev, data) {
@@ -301,6 +332,9 @@ async function playNarration(n) {
   player.zones = { ...n.startZones };
   player.alive = new Set(n.startAlive);
   player.opening = n.day === 1 && n.time === 'giorno';
+  player.nDay = n.day;
+  player.nTime = n.time;
+  updateMood();
   document.body.dataset.phase = 'narration';
   document.body.classList.toggle('night', n.time === 'notte');
   map.setNight(n.time === 'notte');
@@ -329,7 +363,8 @@ async function playNarration(n) {
     applyEvent(e, sealed, false);
     draw();
     showEvent(e);
-    if (e.kind === 'memorial') await showMemorial(e);
+    if (e.kind === 'winner') { player.winner = true; updateMood(); }
+    if (e.kind === 'memorial') { player.memorial = true; updateMood(); await showMemorial(e); player.memorial = false; updateMood(); }
     else await sleep(durationFor(e));
   }
   draw();
@@ -452,6 +487,8 @@ $('#btn-audio').onclick = (e) => {
   audio.on = !audio.on;
   e.target.classList.toggle('off', !audio.on);
   if (audio.on) ac();
+  startMusic();
+  music.setEnabled(audio.on);
 };
 document.addEventListener('keydown', (e) => {
   if (player.summaryDone && (e.key === 'Enter' || e.key === 'ArrowRight')) { player.summaryDone(); return; }

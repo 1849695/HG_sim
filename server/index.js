@@ -7,6 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { Game } from './game.js';
+import { createAvatar } from '@dicebear/core';
+import * as adventurer from '@dicebear/adventurer';
+import * as avataaars from '@dicebear/avataaars';
+import * as lorelei from '@dicebear/lorelei';
+import * as notionists from '@dicebear/notionists';
+import * as bigSmile from '@dicebear/big-smile';
+import * as personas from '@dicebear/personas';
+import * as funEmoji from '@dicebear/fun-emoji';
+import * as toonHead from '@dicebear/toon-head';
+import * as micah from '@dicebear/micah';
 import { SECTORS, ZONES, ADJACENCY, STAT_KEYS, STAT_LABELS, STAT_POINTS, STAT_MIN, STAT_MAX, MAX_HUMANS } from './data.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -49,6 +59,18 @@ app.get('/avatar/:id', (req, res) => {
   res.set('Content-Type', a.mime);
   res.set('Cache-Control', 'public, max-age=31536000, immutable');
   res.send(a.buf);
+});
+
+// generatore di avatar illustrati (DiceBear, stili con licenza libera: vedi README)
+const AVATAR_STYLES = { adventurer, avataaars, lorelei, notionists, 'big-smile': bigSmile, personas, 'fun-emoji': funEmoji, 'toon-head': toonHead, micah };
+app.get('/api/avatar/:style/:seed', (req, res) => {
+  const style = AVATAR_STYLES[req.params.style];
+  if (!style) return res.status(404).end();
+  const bg = /^[0-9a-f]{6}$/i.test(req.query.bg || '') ? req.query.bg : 'transparent';
+  const svg = createAvatar(style, { seed: String(req.params.seed).slice(0, 40), size: 256, backgroundColor: [bg] }).toString();
+  res.set('Content-Type', 'image/svg+xml');
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.send(svg);
 });
 
 const server = http.createServer(app);
