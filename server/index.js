@@ -158,6 +158,8 @@ io.on('connection', (socket) => {
     if (game.phase === 'action') game.endAction();
     else if (game.phase === 'clash') game.endClash();
   }));
+  // il narratore è arrivato all'evento index: i telefoni dei morti fin lì lo scoprono ora
+  socket.on('host:narration-progress', hostOnly(({ id, index } = {}) => game.narrationProgress(id, index)));
   socket.on('host:narration-done', hostOnly((id) => {
     if (game.narration && game.narration.id === id) game.narrationDone();
   }));

@@ -156,3 +156,44 @@ input:focus { outline: none; border-color: var(--gold); }
 .av-grid img { width: 100%; height: 100%; display: block; }
 .face-preview { background-size: cover !important; background-position: center !important; }
 .avatar.has-img, .sp .d.has-img, .opp-face { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }
+
+/* mappa del telefono e turni in due tempi */
+.step-card { display: flex; flex-direction: column; gap: 10px; }
+.step-card h2 { margin: 0; }
+.step-card h3 { margin: 8px 0 0; font-family: var(--serif); font-size: .9rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.step-eyebrow { font-size: .72rem; letter-spacing: .25em; text-transform: uppercase; color: var(--gold, #d8b45a); }
+.map-box { margin: 4px auto; width: min(100%, 340px); aspect-ratio: 1; }
+.minimap { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 20px rgba(0,0,0,.5)); }
+.mm-zone > path, .mm-zone > circle:first-child { opacity: .55; transition: opacity .3s; }
+.mm-zone.here > path, .mm-zone.here > circle:first-child { opacity: 1; }
+.mm-zone.can > path, .mm-zone.can > circle:first-child { opacity: .95; cursor: pointer; }
+.mm-line { fill: none; stroke: rgba(0,0,0,.55); stroke-width: 3; pointer-events: none; }
+.mm-zone.here .mm-line { stroke: var(--me, #d8b45a); stroke-width: 7; }
+.mm-zone.can .mm-line { stroke: #f3dc9a; stroke-width: 6; stroke-dasharray: 18 12; animation: mm-dash 1.4s linear infinite; }
+.mm-zone.sel .mm-line { stroke: #fff; stroke-width: 10; stroke-dasharray: none; }
+.mm-zone.sel > path, .mm-zone.sel > circle:first-child { opacity: 1; filter: brightness(1.35); }
+.mm-zone.closing .mm-line { stroke: #ff6a52; stroke-dasharray: 10 10; }
+.mm-zone.sealed > path, .mm-zone.sealed > circle:first-child { opacity: .8; }
+@keyframes mm-dash { to { stroke-dashoffset: -60; } }
+.mm-label { fill: #f4ead2; font: 700 30px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: rgba(0,0,0,.75); stroke-width: 6px; pointer-events: none; }
+.mm-zone:not(.can):not(.here) .mm-label { opacity: .55; }
+.mm-ini { fill: #fff; font: 800 22px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.mm-ini.big { font-size: 40px; }
+.mm-pulse { animation: mm-pulse 1.8s ease-out infinite; transform-origin: center; }
+@keyframes mm-pulse { 0% { opacity: .9; transform: scale(.85); } 100% { opacity: 0; transform: scale(1.5); } }
+.zone-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.chip { border: 1px solid rgba(255,255,255,.14); background: var(--panel-2); color: var(--ink); border-radius: 99px; padding: 9px 14px; font-size: .9rem; cursor: pointer; }
+.chip.sel { background: #f3dc9a; color: #1a1408; border-color: #f3dc9a; font-weight: 700; }
+.chip.closing { border-color: #ff6a52; }
+.people { display: flex; flex-direction: column; gap: 8px; }
+.person { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid rgba(255,255,255,.1); background: var(--panel-2); color: var(--ink); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+.person .d { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; background-color: #555b66; background-size: cover; background-position: center; }
+.person .pn { display: flex; flex-direction: column; gap: 2px; }
+.person .pn small { color: var(--muted); }
+.person.sel { border-color: var(--pc, #f3dc9a); box-shadow: 0 0 0 2px var(--pc, #f3dc9a) inset; }
+.person.ally .pn b::after { content: ' 🤝'; }
+.person-actions { display: grid; gap: 8px; }
+.cbtn.small { padding: 14px 16px; }
+.cbtn.small span { font-size: 1.1rem; }
+#s-clash[data-mode="attacked"] .clash-eyebrow { color: #ff6a52; }
+#s-clash[data-mode="proposal"] .clash-eyebrow { color: #7fd88a; }

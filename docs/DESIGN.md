@@ -40,19 +40,20 @@ Tutti sulla **stessa rete Wi-Fi**. Il server gira sul computer main (`npm start`
 
 Ogni giorno ha due fasi: **Giorno** e **Notte**. Ogni fase:
 
-1. **Fase decisionale** (simultanea, segreta): ogni giocatore vivo sceglie sul telefono. Timer configurabile (default 2 minuti) che **si interrompe appena tutti hanno scelto**. Chi non risponde riceve una scelta automatica coerente con le sue doti.
+1. **Fase decisionale in due turni** (simultanea, segreta). Primo turno: sulla mappa del telefono, che mostra solo la tua posizione, scegli se restare o spostarti in una zona vicina (tocchi la zona o il suo nome). Secondo turno: vedi dove sei e chi c'è con te, e scegli se interagire con l'ambiente (cercare risorse, riposare e nasconderti) o con **una** persona della zona (attaccarla o proporle un'alleanza). Il bagno di sangue e il richiamo finale hanno un solo turno. Timer configurabile (default 2 minuti, metà per lo spostamento) che **si interrompe appena tutti hanno scelto**. Chi non risponde riceve una scelta automatica coerente con le sue doti.
 2. **Risoluzione**: movimenti, zone che si sigillano, ricerca, riposo, eventi dell'arena, incontri.
-3. **Round di scontro** (solo se un giocatore vero incontra qualcuno): entrambi scelgono in contemporanea **Attacca / Fuggi / Proponi alleanza** (default 30 s).
-4. **Cronaca**: lo schermo grande racconta gli eventi uno alla volta, con calma (da 4 a 8 secondi per frase, velocità lenta/normale/veloce), la mappa si aggiorna, i caduti scompaiono con un colpo di cannone. A fine notte, il **memoriale** mostra i caduti del giorno.
-5. **Resoconto**: alla fine di ogni fase compare l'elenco completo di tutto ciò che è successo, con caduti e alleanze. Resta aperto finché qualcuno preme **Continua**, così chi si è perso qualcosa può rileggere.
+3. **Risposta** (solo se qualcuno sceglie un giocatore vero): chi viene attaccato sceglie **Rispondi / Fuggi**; chi riceve una proposta sceglie **Accetta / Rifiuta e allontanati / Attacca**. Chi si nascondeva può non essere trovato (Furtività, copertura, notte).
+4. **Cronaca**: lo schermo grande racconta gli eventi uno alla volta, con calma (da 4 a 8 secondi per frase, velocità lenta/normale/veloce), la mappa si aggiorna, i caduti scompaiono con un colpo di cannone e sulla mappa resta un segno fisso. Le pedine dei vivi si vedono solo durante il racconto. Il telefono di chi muore passa alla schermata di morte solo quando il narratore arriva a quell'evento. A fine fase la **kill cam** mostra i caduti uno alla volta (volto, nome, settore, causa e una breve animazione originale), poi il memoriale.
+5. **Resoconto**: alla fine di ogni fase compare l'elenco completo di tutto ciò che è successo, con caduti, alleanze e l'uccisione più feroce. Resta aperto finché qualcuno preme **Continua**, così chi si è perso qualcosa può rileggere.
 
 ### Azioni disponibili
 
 | Fase | Azioni |
 |---|---|
 | Giorno 1 (bagno di sangue) | Corri al Monolite (bottino migliore, molti scontri) · Arraffa ai margini (poco bottino, poco rischio) · Fuggi subito (scegli la zona) |
-| Fasi normali | Spostati (zona adiacente) · Cerca risorse · Nasconditi e riposa · Vai a caccia |
-| Richiamo finale | Vai a caccia · Nasconditi |
+| Fasi normali, turno 1 | Resta · Spostati (zona adiacente, toccandola sulla mappa) |
+| Fasi normali, turno 2 | Cerca risorse · Riposa e nasconditi · Attacca una persona della zona · Proponi alleanza |
+| Richiamo finale | Attacca una persona · Nasconditi |
 
 ### Esito degli scontri
 
@@ -67,7 +68,8 @@ Combattimento: Forza×2 + Agilità + arma + salute/25 + alleati vicini + dado. L
 ### Ritmo e fine
 
 - Dal Giorno 2, ogni giorno **2 zone vengono sigillate al tramonto** (prima l'anello esterno). Sono annunciate durante la fase decisionale, così i giocatori possono allontanarsi. Chi resta dentro subisce il gas e viene spinto fuori.
-- **Eventi dell'arena** (35% per fase dal Giorno 2): nebbia acida, branco, frana, sciame.
+- **Eventi dell'arena** (30% il Giorno 1, 45% poi): naturali (nebbia acida, frana, tempesta di fulmini, incendio, piena, gelo) o **ibridi**, creature originali dell'arena (Lupi di Cenere, Sciame di Rame, Corvi Falce, Serpi di Nebbia).
+- **Uccisione più brutale**: in ogni fase l'uccisione più schiacciante riceve una descrizione dedicata, cruda ma non splatter.
 - **Richiamo finale**: quando restano 5 tributi o al Giorno 6, tutti vengono portati al Monolite, le alleanze si spezzano e gli scontri diventano quasi certi.
 - Vince l'ultimo in vita. Una partita dura in media **7 giorni (14 fasi)**: con turni da 2 minuti, circa 45-60 minuti.
 

@@ -13,7 +13,27 @@ export function estPower(t) {
   return t.stats.forza * 2 + t.stats.agilita + (w ? w.power : 0) + t.hp / 25;
 }
 
-// Scelta dell'azione nella fase decisionale.
+// Turno di spostamento: restare o andare in una zona vicina.
+export function chooseMove(game, t, rng) {
+  const { stats } = t;
+  const exits = ADJACENCY[t.zone].filter((z) => game.isZoneSafe(z));
+  if (!exits.length) return { action: 'resta' };
+  if (!game.isZoneSafe(t.zone)) {
+    // verso la zona più interna disponibile
+    exits.sort((a, b) => ZONE_BY_ID[a].ring - ZONE_BY_ID[b].ring);
+    return { action: 'muovi', target: exits[0] };
+  }
+  const count = (z) => game.alive().filter((o) => o.zone === z && o.id !== t.id).length;
+  const aggressive = stats.forza * 2 + (weaponOf(t) ? 3 : 0) > 8 && t.hp > 50;
+  // chi è aggressivo va dove c'è gente, chi è prudente cerca zone vuote e ricche di cibo
+  const pMove = 0.3 + stats.agilita * 0.06 + (aggressive && count(t.zone) === 0 ? 0.3 : 0) + (!aggressive && count(t.zone) > 1 ? 0.2 : 0);
+  if (rng() > pMove) return { action: 'resta' };
+  const score = (z) => (aggressive ? count(z) * 2 : -count(z) + ZONE_BY_ID[z].food + ZONE_BY_ID[z].cover * 0.5) + rng() * 2;
+  exits.sort((a, b) => score(b) - score(a));
+  return { action: 'muovi', target: exits[0] };
+}
+
+// Turno di azione (e bagno di sangue): ambiente oppure una persona della propria zona.
 export function chooseAction(game, t, rng) {
   const { stats } = t;
   if (game.isBloodbath()) {
@@ -24,44 +44,55 @@ export function chooseAction(game, t, rng) {
     const inner = ADJACENCY.centro;
     return { action: 'fuga', target: inner[Math.floor(rng() * inner.length)] };
   }
+  const others = game.alive().filter((o) => o.id !== t.id && o.zone === t.zone);
+  const foes = others.filter((o) => !t.allies.includes(o.id));
+  const me = estPower(t);
+  // bersaglio preferito: il più debole
+  const weakest = [...foes].sort((a, b) => estPower(a) - estPower(b))[0];
   if (game.finalCall) {
-    return { action: stats.forza + stats.agilita > stats.furtivita * 2 ? 'caccia' : 'nascondi' };
+    if (weakest && (stats.forza + stats.agilita > stats.furtivita * 2 || rng() < 0.7)) return { action: 'attacca', target: weakest.id };
+    return { action: 'nascondi' };
   }
-  const here = t.zone;
-  const exits = ADJACENCY[here].filter((z) => game.isZoneSafe(z));
-  const inDanger = !game.isZoneSafe(here);
-  if (inDanger && exits.length) {
-    // verso la zona più interna disponibile
-    exits.sort((a, b) => ZONE_BY_ID[a].ring - ZONE_BY_ID[b].ring);
-    return { action: 'muovi', target: exits[0] };
-  }
-  if (t.energy < 40 && !t.items.includes('razioni')) return { action: 'cerca' };
-  if (t.hp < 45) return { action: 'nascondi' };
+  const canAlly = game.aliveCount() > 6 && t.allies.length < 2;
   const aggressive = stats.forza * 2 + (weaponOf(t) ? 3 : 0);
+  const crowd = game.aliveCount() <= 10 ? 1.6 : 1;
   const weights = [
-    ['caccia', aggressive * (game.time === 'notte' ? 0.6 : 1)],
-    ['cerca', 3 + stats.ingegno],
-    ['nascondi', 2 + stats.furtivita * 1.5 + (game.time === 'notte' ? 3 : 0)],
-    ['muovi', exits.length ? 4 + stats.agilita : 0],
+    ['cerca', (t.energy < 40 && !t.items.includes('razioni') ? 12 : 3) + stats.ingegno],
+    ['nascondi', (t.hp < 45 ? 10 : 2) + stats.furtivita * 1.2 + (game.time === 'notte' ? 3 : 0)],
+    ['attacca', weakest ? (aggressive + (me > estPower(weakest) + 2 ? 5 : 0)) * crowd * (game.time === 'notte' ? 0.8 : 1) * (t.hp < 40 ? 0.3 : 1) : 0],
+    ['alleanza', canAlly && foes.length ? 2.5 : 0],
   ];
   const total = weights.reduce((s, [, w]) => s + w, 0);
   let r = rng() * total;
   for (const [action, w] of weights) {
     r -= w;
     if (r <= 0) {
-      if (action === 'muovi') return { action, target: exits[Math.floor(rng() * exits.length)] };
+      if (action === 'attacca') return { action, target: weakest.id };
+      if (action === 'alleanza') return { action, target: foes[Math.floor(rng() * foes.length)].id };
       return { action };
     }
   }
   return { action: 'nascondi' };
 }
 
-// Scelta durante uno scontro: attacca / fuggi / alleanza.
-export function chooseClash(game, t, opp, rng) {
+// Risposta in uno scontro. mode: 'free' (bagno di sangue), 'attacked' (rispondi o scappa),
+// 'proposal' (accetta, rifiuta o tradisci), 'mutual' non chiede nulla.
+export function chooseClash(game, t, opp, rng, mode = 'free') {
   const me = estPower(t);
   const them = estPower(opp);
   const canAlly = game.aliveCount() > 6 && t.allies.length < 2 && !game.finalCall;
   const r = rng();
+  if (mode === 'attacked') {
+    if (game.finalCall) return r < 0.8 ? 'attacca' : 'fuggi';
+    if (me > them + 1) return r < 0.85 ? 'attacca' : 'fuggi';
+    if (me < them - 2) return r < 0.7 ? 'fuggi' : 'attacca';
+    return r < 0.55 ? 'attacca' : 'fuggi';
+  }
+  if (mode === 'proposal') {
+    if (!canAlly) return me > them + 2 && r < 0.4 ? 'attacca' : 'fuggi';
+    if (me > them + 3 && r < 0.25) return 'attacca'; // tradimento
+    return r < 0.7 ? 'alleanza' : 'fuggi';
+  }
   if (game.isBloodbath() || game.finalCall) {
     if (me > them - 1) return r < 0.85 ? 'attacca' : 'fuggi';
     return r < 0.55 ? 'attacca' : 'fuggi';

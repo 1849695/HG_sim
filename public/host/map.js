@@ -289,9 +289,15 @@ export class ArenaMap {
     const y = Number(tok.dataset.y);
     if (!Number.isNaN(x)) {
       const g = el('g', { class: 'death-mark', transform: `translate(${x} ${y})` }, this.markers);
-      el('path', { d: 'M-6 -6 L6 6 M6 -6 L-6 6' }, g);
+      el('circle', { r: 11 }, g);
+      el('path', { d: 'M-5 -5 L5 5 M5 -5 L-5 5' }, g);
     }
     setTimeout(() => { tok.classList.remove('dying'); tok.classList.add('dead'); }, 1400);
+  }
+
+  // pedine visibili solo durante il racconto; i segni dei caduti restano sempre
+  setTokensVisible(on) {
+    this.tokenLayer.classList.toggle('hidden', !on);
   }
 
   clearMarkers() {

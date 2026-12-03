@@ -3,6 +3,7 @@ import { esc, renderNames, initials, face, syncClock, secondsLeft, $, $$ } from 
 import { ArenaMap } from './map.js';
 import { Music } from './music.js';
 import { Narrator, spoken, phaseRecap } from './narrator.js';
+import { animFor, causeText, animLayer } from './killcam.js';
 
 const socket = io();
 let info = null; // dati statici (settori, zone...)
@@ -196,7 +197,7 @@ $('#start').onclick = () => {
 // ---------------- partita ----------------
 const KIND_ICON = {
   death: 'Caduto', fight: 'Scontro', ally: 'Alleanza', loot: 'Bottino', move: 'Movimento', hazard: 'Arena',
-  zone: 'Barriere', sponsor: 'Sponsor', memorial: 'Rintocchi', minor: '', phase: '', winner: '',
+  zone: 'Barriere', sponsor: 'Sponsor', memorial: 'Rintocchi', minor: '', phase: '', winner: '', brutal: 'La più feroce',
 };
 
 function renderArena(prevPhase) {
@@ -212,6 +213,8 @@ function renderArena(prevPhase) {
   map.setZones({ closed: s.closed, closing: s.closing });
   const aliveSet = new Set(s.tributes.filter((t) => t.alive).map((t) => t.id));
   map.render(s.tributes, { zoneOf: (t) => t.zone, aliveSet, opening: s.bloodbath && s.phase !== 'narration' });
+  // fuori dal racconto le posizioni restano segrete: sulla mappa si vedono solo i segni dei caduti
+  map.setTokensVisible(s.phase === 'lobby');
   renderHud();
   renderRoster(aliveSet);
   renderOverlay();
@@ -219,14 +222,14 @@ function renderArena(prevPhase) {
     const cur = $('#current');
     const msg = s.phase === 'clash' ? 'Alcuni tributi si sono trovati faccia a faccia. Le loro scelte decideranno chi resta in piedi.'
       : s.bloodbath ? 'Ventiquattro tributi attendono sulle piattaforme. Quando il gong suonerà, ognuno farà la sua scelta.'
-      : 'Le scelte sono segrete. La cronaca riprenderà quando tutti avranno deciso.';
+      : s.step === 'move' ? 'Ognuno decide in segreto se restare o spostarsi in una zona vicina. Le posizioni si scopriranno solo nel racconto.'
+      : 'Ognuno vede chi ha accanto e sceglie: cercare risorse, riposare, attaccare qualcuno o proporre un\'alleanza.';
     cur.className = 'current k-phase';
     cur.dataset.text = '';
     cur.innerHTML = `<div class="txt waiting">${msg}</div>`;
   }
   if (s.phase === 'action' && prevPhase !== 'action') {
     gong();
-    map.clearMarkers();
     map.highlight([]);
   }
 }
@@ -258,7 +261,8 @@ function renderOverlay() {
     const humans = s.tributes.filter((t) => t.isHuman && t.alive);
     const chips = humans.map((t) => `<span class="chip ${t.hasChosen ? 'done' : ''}" style="--c:${t.color}"><span class="d">${esc(t.name[0])}</span>${esc(t.name)}</span>`).join('');
     const closing = s.closing.length ? `<div class="ov-sub" style="color:#ffb4a6">Al tramonto si sigilleranno: ${s.closing.map((z) => esc(info.zones.find((x) => x.id === z).name)).join(', ')}</div>` : '';
-    ov.innerHTML = `<div class="ov-card"><div class="ov-title">${s.bloodbath ? 'Sulle piattaforme' : 'Fase decisionale'}</div>
+    const title = s.bloodbath ? 'Sulle piattaforme' : s.finalCall ? 'Richiamo finale' : s.step === 'move' ? 'Turno 1 · Spostamento' : 'Turno 2 · Azione';
+    ov.innerHTML = `<div class="ov-card"><div class="ov-title">${title}</div>
       <div class="ov-sub">${humans.length ? 'Scegliete in segreto sul telefono' : 'I tributi automatici stanno decidendo'}</div>${closing}
       ${humans.length ? `<div class="chips">${chips}</div>` : ''}</div>`;
   } else if (s.phase === 'clash') {
@@ -268,12 +272,11 @@ function renderOverlay() {
       return `<div class="clash-row ${c.done ? 'done' : ''}"><span>${renderNames(`[[${a.id}]]`, byId)}</span><span class="vs">⚔</span><span>${renderNames(`[[${b.id}]]`, byId)}</span></div>`;
     }).join('');
     ov.innerHTML = `<div class="ov-card"><div class="ov-title" style="color:#ffb4a6">Faccia a faccia</div>
-      <div class="ov-sub">Attaccare, fuggire o proporre un'alleanza? Si decide insieme, in segreto.</div><div class="clash-list">${rows}</div></div>`;
+      <div class="ov-sub">Chi è stato attaccato decide se rispondere o scappare, chi riceve una proposta se accettarla. In segreto.</div><div class="clash-list">${rows}</div></div>`;
   } else {
     ov.innerHTML = '';
   }
   // evidenzia sulla mappa chi è coinvolto negli scontri
-  if (s.phase === 'clash') map.highlight(s.clashes.filter((c) => c.human).flatMap((c) => [c.a, c.b]));
 }
 
 function renderRoster(aliveSet, hideKills = false) {
@@ -363,6 +366,8 @@ async function playNarration(n) {
   document.body.dataset.phase = 'narration';
   document.body.classList.toggle('night', n.time === 'notte');
   map.setNight(n.time === 'notte');
+  map.setTokensVisible(true);
+  if (n.day === 1 && n.time === 'giorno') map.clearMarkers();
   map.highlight([]);
   $('#map-overlay').innerHTML = '';
   $('#feed').innerHTML = '';
@@ -389,15 +394,18 @@ async function playNarration(n) {
       applyEvent(e, sealed, true);
       continue;
     }
+    // da questo momento i telefoni di chi muore qui lo scoprono (insieme al racconto)
+    socket.emit('host:narration-progress', { id: n.id, index: i });
     applyEvent(e, sealed, false);
     draw();
     showEvent(e);
     if (e.kind === 'winner') { player.winner = true; updateMood(); }
-    if (e.kind === 'memorial') { player.memorial = true; updateMood(); await showMemorial(e); player.memorial = false; updateMood(); }
-    else await narrate(e);
+    await narrate(e);
   }
+  socket.emit('host:narration-progress', { id: n.id, index: n.events.length - 1 });
   draw();
   map.highlight([]);
+  if (!player.skip) await showKillcam(n);
   $('#memorial').classList.remove('show');
   await showSummary(n);
   player.running = false;
@@ -444,6 +452,44 @@ function showFeed(e) {
   while (feed.children.length > 30) feed.lastChild.remove();
 }
 
+// kill cam: un caduto alla volta, con l'animazione della sua fine
+async function showKillcam(n) {
+  const deaths = n.events.filter((e) => e.deaths?.length).flatMap((e) => e.deaths.map((id) => ({ id, cause: e.cause })));
+  if (!deaths.length) return;
+  const box = $('#killcam');
+  player.memorial = true;
+  updateMood();
+  box.classList.add('show');
+  document.body.classList.add('kc-on');
+  for (const [i, d] of deaths.entries()) {
+    if (player.skip) break;
+    const t = byId(d.id);
+    if (!t) continue;
+    const killer = d.cause?.killer ? byId(d.cause.killer) : null;
+    const anim = animFor(d.cause);
+    const sec = info.sectors.find((x) => x.id === t.sector);
+    box.innerHTML = `<div class="kc-count">${i + 1} / ${deaths.length}</div>
+      <div class="kc-card kc-${anim} ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">
+        <div class="kc-stage">${face(t, 'kc-face')}${animLayer(anim)}<div class="kc-x"></div></div>
+        <div class="kc-name">${esc(t.name)} ${esc(t.surname)}</div>
+        <div class="kc-sector">Settore ${t.sector} · ${esc(sec?.name || '')}</div>
+        <div class="kc-cause">${causeText(d.cause, killer ? esc(`${killer.name} ${killer.surname}`) : null)}</div>
+      </div>`;
+    setTimeout(() => { if (box.classList.contains('show')) boom(); }, 1100);
+    const t0 = performance.now();
+    const interrupted = narrator.active
+      ? await speak(`${t.name} ${t.surname}, Settore ${t.sector}.`)
+      : false;
+    if (interrupted) continue;
+    await sleep(Math.max(900, 4200 * SPEEDS[speedIdx][1] - (performance.now() - t0)));
+  }
+  box.classList.remove('show');
+  document.body.classList.remove('kc-on');
+  box.innerHTML = '';
+  player.memorial = false;
+  updateMood();
+}
+
 async function showMemorial(e) {
   const m = $('#memorial');
   const cards = e.ids.map((id, i) => {
@@ -488,6 +534,7 @@ function showSummary(n) {
       <span><b>${esc(t.name)} ${esc(t.surname)}</b><small>Settore ${t.sector}</small></span></div>`;
   }).join('') || '<p class="sum-empty">Nessun caduto in questa fase.</p>';
   const al = allies.map((e) => `<div class="sum-line">${renderNames(e.text, byId)}</div>`).join('');
+  const brutal = n.events.find((e) => e.kind === 'brutal');
   const recap = phaseRecap(n, byId, aliveAfter);
   box.innerHTML = `<div class="sum-panel">
     <header class="sum-head"><div><div class="sum-eyebrow">Resoconto</div><h2>${phaseLabel(n.day, n.time)}</h2>
@@ -495,7 +542,7 @@ function showSummary(n) {
       <div class="sum-stats"><span><b>${deaths.length}</b> ${deaths.length === 1 ? 'caduto' : 'caduti'}</span><span><b>${aliveAfter}</b> in vita</span></div></header>
     <div class="sum-body">
       <ol class="sum-events">${list}</ol>
-      <aside class="sum-side"><h3>Caduti</h3>${fallen}${al ? `<h3>Alleanze</h3>${al}` : ''}</aside>
+      <aside class="sum-side"><h3>Caduti</h3>${fallen}${brutal ? `<h3>L'uccisione più feroce</h3><div class="sum-line brutal">${renderNames(brutal.text.replace(/^L'uccisione più feroce: /, ''), byId)}</div>` : ''}${al ? `<h3>Alleanze</h3>${al}` : ''}</aside>
     </div>
     <footer class="sum-foot"><span class="muted">Rileggete con calma. Si prosegue quando premete Continua.</span>
       <button class="btn gold" id="sum-continue">${next}</button></footer>

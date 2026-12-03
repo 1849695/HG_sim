@@ -147,39 +147,95 @@ const L = {
     'Un drone degli sponsor plana silenzioso e lascia {item} ai piedi di {A}.',
     'Dal cielo scende una piccola cassa: dentro, {A} trova {item}. Qualcuno, fuori, sta facendo il tifo.',
   ],
+  targetGone: [
+    '{A} cerca {B}, ma trova solo impronte che si allontanano.',
+    '{A} raggiunge il punto in cui aveva visto {B}: non c\'è più nessuno.',
+  ],
+  targetBusy: [
+    '{A} si avvicina a {B}, ma qualcun altro arriva per primo. Meglio aspettare.',
+    '{A} punta {B}, poi sente dei passi alle spalle e cambia idea.',
+  ],
+  hideSaved: [
+    '{A} passa a un soffio dal nascondiglio di {B} senza accorgersene.',
+    '{A} fruga tra i cespugli in cerca di {B}, ma il nascondiglio regge.',
+    '{B} trattiene il respiro mentre {A} passa oltre, a pochi passi.',
+  ],
   steal: [
     '{A} prende {item} dal corpo di {B}.',
   ],
 };
 
+// eventi dell'arena: natura impazzita e ibridi (creature create dai Registi), tutti originali
 const HAZARDS = {
   nebbia: {
-    title: 'Nebbia acida',
+    title: 'Nebbia acida', kind: 'natura',
     intro: 'Una nebbia giallastra si alza da {zona}.',
     escape: ['{A} trattiene il fiato e corre fuori dalla nebbia.'],
     hit: ['La nebbia avvolge {A}, che ne esce con la pelle ustionata.'],
     death: ['{A} si perde nella nebbia acida. Non ne uscirà più.'],
   },
-  branco: {
-    title: 'Il branco',
-    intro: 'Un branco di cani grigi, creati dai Registi, irrompe in {zona}.',
-    escape: ['{A} si arrampica su una roccia e lascia sfogare il branco.'],
-    hit: ['I cani azzannano {A}, che riesce a liberarsi a fatica.'],
-    death: ['Il branco non lascia scampo a {A}.'],
-  },
   frana: {
-    title: 'Frana',
+    title: 'Frana', kind: 'natura',
     intro: 'La terra trema: una frana si stacca sopra {zona}.',
     escape: ['{A} si getta di lato appena in tempo.'],
     hit: ['I detriti travolgono {A}, che si rialza a fatica.'],
     death: ['La frana non lascia scampo a {A}.'],
   },
+  tempesta: {
+    title: 'Tempesta di fulmini', kind: 'natura',
+    intro: 'Il cielo sopra {zona} diventa nero: i fulmini cadono come una pioggia.',
+    escape: ['{A} si appiattisce nel fango e lascia passare la tempesta.'],
+    hit: ['Un fulmine colpisce un albero accanto a {A}: le schegge feriscono a fondo.'],
+    death: ['Un lampo accecante cade su {A}. Quando torna il buio, non resta che fumo.'],
+  },
+  incendio: {
+    title: 'Incendio', kind: 'natura',
+    intro: 'Un muro di fiamme si accende ai margini di {zona} e avanza col vento.',
+    escape: ['{A} corre controvento e supera le fiamme con un salto.'],
+    hit: ['Il fuoco lambisce {A}, che si salva rotolando nella cenere.'],
+    death: ['Le fiamme chiudono ogni via di fuga a {A}.'],
+  },
+  piena: {
+    title: 'Piena improvvisa', kind: 'natura',
+    intro: 'Un rombo cupo: un\'onda di acqua e fango si riversa su {zona}.',
+    escape: ['{A} si aggrappa a un ramo alto mentre l\'acqua passa sotto.'],
+    hit: ['La corrente trascina {A} per decine di metri contro le rocce.'],
+    death: ['L\'acqua nera inghiotte {A}: la superficie torna calma.'],
+  },
+  gelo: {
+    title: 'Gelo', kind: 'natura',
+    intro: 'La temperatura crolla in pochi minuti: {zona} si copre di brina.',
+    escape: ['{A} accende un fuoco tra le rocce e resiste fino all\'alba.'],
+    hit: ['Il freddo morde le mani e i piedi di {A}.'],
+    death: ['Il gelo rallenta il respiro di {A}, finché il respiro si ferma.'],
+  },
+  branco: {
+    title: 'I Lupi di Cenere', kind: 'ibrido',
+    intro: 'I Lupi di Cenere, ibridi dal pelo che fuma, irrompono in {zona}.',
+    escape: ['{A} si arrampica su una roccia e lascia sfogare il branco.'],
+    hit: ['I Lupi di Cenere azzannano {A}, che riesce a liberarsi a fatica.'],
+    death: ['Il branco dei Lupi di Cenere circonda {A}. Gli ululati coprono tutto il resto.'],
+  },
   vespe: {
-    title: 'Sciame',
-    intro: 'Uno sciame di vespe dal ronzio metallico invade {zona}.',
+    title: 'Lo Sciame di Rame', kind: 'ibrido',
+    intro: 'Uno sciame di vespe dal ronzio metallico, l\'ultima creazione dei Registi, invade {zona}.',
     escape: ['{A} si tuffa in una pozza e lo sciame passa oltre.'],
     hit: ['Lo sciame si accanisce su {A}: decine di punture brucianti.'],
     death: ['Le punture sono troppe per {A}.'],
+  },
+  corvi: {
+    title: 'I Corvi Falce', kind: 'ibrido',
+    intro: 'Uno stormo di Corvi Falce, con becchi lunghi come lame, scende in picchiata su {zona}.',
+    escape: ['{A} si infila sotto una roccia piatta mentre i becchi graffiano la pietra.'],
+    hit: ['I Corvi Falce aprono tagli profondi sulle braccia di {A}.'],
+    death: ['Lo stormo si chiude su {A} come una nuvola nera. Quando si alza, è troppo tardi.'],
+  },
+  serpi: {
+    title: 'Le Serpi di Nebbia', kind: 'ibrido',
+    intro: 'Dal terreno di {zona} emergono le Serpi di Nebbia, trasparenti come vetro.',
+    escape: ['{A} sente il sibilo in tempo e salta via.'],
+    hit: ['Una Serpe di Nebbia morde la caviglia di {A}: il veleno brucia.'],
+    death: ['Il veleno delle Serpi di Nebbia raggiunge il cuore di {A}.'],
   },
 };
 export const HAZARD_KEYS = Object.keys(HAZARDS);
@@ -208,6 +264,37 @@ export function hazardLine(rng, key, part, a, extra = {}) {
   const v = h[part];
   const tpl = Array.isArray(v) ? pick(rng, v) : v;
   return fill(tpl, { A: a ? T(a) : '', ...extra });
+}
+
+// l'uccisione più brutale della fase, descritta per intero (dura ma senza compiacimento)
+const BRUTAL = {
+  lama: [
+    'L\'uccisione più feroce: {A} non dà a {B} il tempo di alzare le mani. La lama colpisce ancora e ancora, finché l\'erba intorno cambia colore.',
+    'L\'uccisione più feroce: {A} blocca {B} contro un tronco e affonda la lama senza esitare. L\'ultimo grido di {B} si spegne in un sussurro.',
+  ],
+  ascia: [
+    'L\'uccisione più feroce: l\'ascia di {A} cala su {B} con tutta la forza del corpo. Il secondo colpo non serviva, ma arriva lo stesso.',
+    'L\'uccisione più feroce: {A} spezza la difesa di {B} con un solo fendente d\'ascia. Il rumore rimbomba in tutta la zona.',
+  ],
+  lancia: [
+    'L\'uccisione più feroce: la lancia di {A} trapassa {B} da parte a parte, fino a toccare la terra.',
+    'L\'uccisione più feroce: {A} carica a testa bassa e la punta della lancia non si ferma finché {B} non smette di muoversi.',
+  ],
+  arco: [
+    'L\'uccisione più feroce: la prima freccia di {A} ferma la corsa di {B}, le altre arrivano mentre {B} striscia ancora.',
+    'L\'uccisione più feroce: {A} scocca tre frecce in un respiro. {B} le sente arrivare tutte.',
+  ],
+  fionda: [
+    'L\'uccisione più feroce: le pietre di {A} colpiscono {B} alla testa una dopo l\'altra, con una precisione crudele.',
+  ],
+  mani: [
+    'L\'uccisione più feroce: senza armi, {A} e {B} rotolano nel fango. Si rialza solo {A}, con le nocche spaccate.',
+    'L\'uccisione più feroce: {A} afferra {B} alla gola e non molla la presa. Il silenzio arriva lentamente.',
+  ],
+};
+export function brutalLine(rng, weapon, a, b) {
+  const key = ['coltello', 'falcetto'].includes(weapon) ? 'lama' : BRUTAL[weapon] ? weapon : 'mani';
+  return fill(draw(rng, `brutal-${key}`, BRUTAL[key]), { A: T(a), B: T(b) });
 }
 
 export function phaseTitle(day, time) {

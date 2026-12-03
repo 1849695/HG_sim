@@ -120,10 +120,11 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 
 **Ogni fase** (giorno o notte):
 
-1. Sul telefono scegli cosa fare: spostarti, cercare risorse, nasconderti o andare a caccia. Il primo giorno decidi se correre al Monolite, arraffare qualcosa ai margini o fuggire subito.
-2. Se incontri un altro tributo hai pochi secondi per scegliere: **Attacca**, **Fuggi** o **Proponi alleanza**. Anche l'altro sceglie nello stesso momento.
-3. Guardate la **cronaca** sullo schermo grande. A fine notte un rintocco annuncia i caduti.
-4. Alla fine di ogni fase compare il **resoconto** con tutto quello che è successo: rileggetelo con calma e premete **Continua** (o Invio) quando siete pronti.
+1. **Primo turno**: sulla mappa del telefono vedi solo dove sei. Resta dove sei oppure tocca una zona vicina (o il suo nome) per spostarti.
+2. **Secondo turno**: vedi chi c'è nella tua zona. Interagisci con l'ambiente (cerca risorse, riposa e nasconditi) oppure scegli **una** persona e decidi se **attaccarla** o **proporle un'alleanza**. Il primo giorno decidi invece se correre al Monolite, arraffare qualcosa ai margini o fuggire subito.
+3. Se qualcuno ti attacca puoi **rispondere** o **fuggire**; se ti propone un'alleanza puoi accettare, rifiutare o tradire.
+4. Guardate la **cronaca** sullo schermo grande: possono capitare eventi naturali o attacchi di ibridi. Il tuo telefono ti dice che sei morto solo quando lo annuncia il narratore. A fine fase la **kill cam** mostra i caduti uno alla volta.
+5. Alla fine di ogni fase compare il **resoconto** con tutto quello che è successo: rileggetelo con calma e premete **Continua** (o Invio) quando siete pronti.
 
 Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi scatta il **richiamo finale** al Monolite. Vince l'ultimo in piedi.
 

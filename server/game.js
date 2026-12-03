@@ -7,7 +7,7 @@ import {
   PLAYER_COLORS, MAX_HUMANS, TOTAL_TRIBUTES, STAT_KEYS, STAT_POINTS, STAT_MIN, STAT_MAX,
   FIRST_NAMES_M, FIRST_NAMES_F, SURNAMES,
 } from './data.js';
-import { chooseAction, chooseClash, weaponOf } from './bot.js';
+import { chooseAction, chooseMove, chooseClash, weaponOf } from './bot.js';
 import * as N from './narrative.js';
 
 export const DEFAULT_SETTINGS = {
@@ -21,8 +21,10 @@ const ACTION_LABELS = {
   fuga: { label: 'Fuggi subito', desc: 'Nessun bottino, nessun rischio. Scegli dove andare.' },
   muovi: { label: 'Spostati', desc: 'Raggiungi una zona vicina.' },
   cerca: { label: 'Cerca risorse', desc: 'Cibo e oggetti. Conta l\'Ingegno.' },
-  nascondi: { label: 'Nasconditi e riposa', desc: 'Recuperi salute e sei più difficile da trovare.' },
-  caccia: { label: 'Vai a caccia', desc: 'Cerchi altri tributi nella tua zona.' },
+  nascondi: { label: 'Riposa e nasconditi', desc: 'Recuperi salute e chi ti cerca fa più fatica a trovarti.' },
+  resta: { label: 'Resta qui', desc: 'Non ti sposti: rimani nella zona in cui sei.' },
+  attacca: { label: 'Attacca', desc: 'Assali questa persona. Potrà rispondere o scappare.' },
+  alleanza: { label: 'Proponi un\'alleanza', desc: 'Le chiedi di guardarvi le spalle a vicenda.' },
 };
 
 export class Game {
@@ -35,6 +37,8 @@ export class Game {
 
   reset() {
     this.phase = 'lobby'; // lobby | action | clash | narration | ended
+    this.step = null; // durante 'action': 'move' (spostamento) poi 'act' (azione)
+    this.revealed = new Set(); // morti già annunciati dal narratore (prima restano segreti)
     this.day = 1;
     this.time = 'giorno';
     this.tributes = [];
@@ -244,6 +248,7 @@ export class Game {
   beginAction() {
     this.phase = 'action';
     this.choices = new Map();
+    this.pending = null;
     // annuncio delle zone che si sigilleranno al tramonto
     this.closing = [];
     if (this.time === 'giorno' && this.day >= 2 && !this.finalCall) {
@@ -253,9 +258,32 @@ export class Game {
       this.finalCall = true;
       this.closing = [];
     }
-    this.timerEnd = this.now() + this.settings.actionSeconds * 1000;
+    // turno di spostamento, poi turno di azione (tranne bagno di sangue e richiamo finale)
+    this.step = this.isBloodbath() || this.finalCall ? 'act' : 'move';
+    this.timerEnd = this.now() + this.stepSeconds() * 1000;
     this.touch();
-    if (!this.alive().some((t) => t.isHuman)) this.endAction();
+    if (!this.alive().some((t) => t.isHuman)) {
+      if (this.step === 'move') this.endMove();
+      else this.endAction();
+    }
+  }
+
+  stepSeconds() {
+    return this.step === 'move' ? Math.max(20, Math.round(this.settings.actionSeconds / 2)) : this.settings.actionSeconds;
+  }
+
+  // persone nella stessa zona (bersagli per attacco o alleanza)
+  peopleNear(t) {
+    return this.alive().filter((o) => o.id !== t.id && o.zone === t.zone).map((o) => ({
+      id: o.id,
+      name: `${o.name} ${o.surname}`,
+      sector: o.sector,
+      isHuman: o.isHuman,
+      color: o.color,
+      avatar: o.avatarV ? `/avatar/${o.id}?v=${o.avatarV}` : null,
+      ally: t.allies.includes(o.id),
+      weapon: weaponOf(o)?.label || null,
+    }));
   }
 
   optionsFor(t) {
@@ -268,10 +296,17 @@ export class Game {
         opt('fuga', { targets: ADJACENCY.centro.map((z) => this.zoneTarget(z)) }),
       ];
     }
-    if (this.finalCall) return [opt('caccia'), opt('nascondi')];
-    const targets = ADJACENCY[t.zone].filter((z) => !this.closed.has(z)).map((z) => this.zoneTarget(z));
-    const list = [opt('cerca'), opt('nascondi'), opt('caccia')];
-    if (targets.length) list.unshift(opt('muovi', { targets }));
+    if (this.step === 'move') {
+      const targets = ADJACENCY[t.zone].filter((z) => !this.closed.has(z)).map((z) => this.zoneTarget(z));
+      const list = [opt('resta')];
+      if (targets.length) list.push(opt('muovi', { targets }));
+      return list;
+    }
+    const people = this.peopleNear(t);
+    const list = this.finalCall ? [opt('nascondi')] : [opt('cerca'), opt('nascondi')];
+    if (people.length) list.push(opt('attacca', { people }));
+    const allyable = people.filter((p) => !p.ally);
+    if (allyable.length && !this.finalCall) list.push(opt('alleanza', { people: allyable }));
     return list;
   }
 
@@ -284,6 +319,7 @@ export class Game {
     const opt = this.optionsFor(t).find((o) => o.action === c.action);
     if (!opt) return false;
     if (opt.targets) return opt.targets.some((z) => z.id === c.target);
+    if (opt.people) return opt.people.some((p) => p.id === c.target);
     return true;
   }
 
@@ -293,17 +329,79 @@ export class Game {
     if (!this.validChoice(t, choice)) return false;
     this.choices.set(id, { action: choice.action, target: choice.target });
     this.touch();
-    if (this.alive().filter((x) => x.isHuman).every((x) => this.choices.has(x.id))) this.endAction();
+    if (this.alive().filter((x) => x.isHuman).every((x) => this.choices.has(x.id))) {
+      if (this.step === 'move') this.endMove();
+      else this.endAction();
+    }
     return true;
+  }
+
+  // apre il racconto della fase: introduzione, richiamo finale, regali degli sponsor
+  startPending() {
+    const rng = this.rng;
+    const startZones = Object.fromEntries(this.tributes.map((t) => [t.id, t.zone]));
+    const startAlive = this.tributes.filter((t) => t.alive).map((t) => t.id);
+    this.pending = { events: [], encounters: [], startZones, startAlive, hunters: new Set(), hiders: new Set(), foundSomeone: new Set() };
+    const alive = this.alive();
+    this.ev(N.phaseIntro(rng, this.day, this.time, alive.length), { kind: 'phase', important: true });
+    if (this.finalCall && !this.finalAnnounced) {
+      this.finalAnnounced = true;
+      this.ev('Una voce rimbomba nell\'arena: «Tributi, il Monolite vi attende». Le barriere avanzano da ogni lato. È il richiamo finale.', { kind: 'phase', important: true });
+      const broken = new Set();
+      for (const t of alive) {
+        for (const aid of t.allies) {
+          const key = [t.id, aid].sort().join('-');
+          if (broken.has(key)) continue;
+          broken.add(key);
+          this.ev(N.line(rng, 'allianceBroken', t, this.byId(aid)), { ids: [t.id, aid], kind: 'ally', important: true });
+        }
+      }
+      alive.forEach((t) => { t.allies = []; });
+      const moves = {};
+      for (const t of alive) Object.assign(moves, this.moveTo(t, 'centro'));
+      this.ev('Gli ultimi tributi si ritrovano faccia a faccia ai piedi del Monolite.', { ids: alive.map((t) => t.id), moves, kind: 'phase', important: true });
+    }
+    for (const g of this.sponsorQueue) {
+      const to = this.byId(g.to);
+      if (!to || !to.alive) continue;
+      const item = g.gift === 'arma' ? this.randomWeapon() : g.gift;
+      if (this.giveItem(to, item)) {
+        this.ev(N.line(rng, 'sponsor', to, null, { item: this.itemName(item) }), { ids: [to.id, g.from], kind: 'sponsor', important: true });
+      }
+    }
+    this.sponsorQueue = [];
+  }
+
+  // fine del turno di spostamento: tutti si muovono insieme, poi si sceglie cosa fare
+  endMove() {
+    if (this.phase !== 'action' || this.step !== 'move') return;
+    for (const t of this.alive()) {
+      if (!this.choices.has(t.id)) this.choices.set(t.id, { ...chooseMove(this, t, this.rng), auto: t.isHuman });
+    }
+    this.startPending();
+    const kind = this.time === 'notte' ? 'moveNight' : 'move';
+    for (const t of this.shuffle(this.alive())) {
+      const c = this.choices.get(t.id);
+      if (c.action !== 'muovi' || !c.target) continue;
+      const moves = this.moveTo(t, c.target);
+      this.ev(N.line(this.rng, kind, t, null, { zona: ZONE_BY_ID[c.target].name }), { ids: [t.id], moves, kind: t.isHuman ? 'move' : 'minor', important: t.isHuman });
+    }
+    this.step = 'act';
+    this.choices = new Map();
+    this.timerEnd = this.now() + this.stepSeconds() * 1000;
+    this.touch();
+    if (!this.alive().some((t) => t.isHuman)) this.endAction();
   }
 
   endAction() {
     if (this.phase !== 'action') return;
+    if (this.step === 'move') { this.endMove(); return; }
     for (const t of this.alive()) {
       if (!this.choices.has(t.id)) {
         this.choices.set(t.id, { ...chooseAction(this, t, this.rng), auto: t.isHuman });
       }
     }
+    this.step = null;
     this.resolveFirstHalf();
   }
 
@@ -311,6 +409,9 @@ export class Game {
   ev(text, opts = {}) {
     const e = { text, ids: opts.ids || [], kind: opts.kind || 'minor', deaths: opts.deaths || [], moves: opts.moves || {}, important: !!opts.important };
     if (opts.formed) e.formed = true;
+    if (opts.cause) e.cause = opts.cause; // per la kill cam: { type, weapon?, hazard?, killer? }
+    if (opts.brutal) e.brutal = opts.brutal;
+    if (opts.victim) e.victim = opts.victim;
     this.pending.events.push(e);
     return e;
   }
@@ -340,7 +441,7 @@ export class Game {
       if (a) a.allies = a.allies.filter((x) => x !== t.id);
     });
     t.allies = [];
-    if (killer) killer.kills++;
+    if (killer) { killer.kills++; t.killedBy = killer.id; }
     this.fallenSinceMemorial.push(t.id);
   }
 
@@ -372,42 +473,11 @@ export class Game {
 
   resolveFirstHalf() {
     const rng = this.rng;
-    const startZones = Object.fromEntries(this.tributes.map((t) => [t.id, t.zone]));
-    const startAlive = this.tributes.filter((t) => t.alive).map((t) => t.id);
-    this.pending = { events: [], encounters: [], startZones, startAlive, hunters: new Set(), hiders: new Set(), foundSomeone: new Set() };
+    if (!this.pending) this.startPending();
     const P = this.pending;
     const alive = this.alive();
 
-    this.ev(N.phaseIntro(rng, this.day, this.time, alive.length), { kind: 'phase', important: true });
-
-    if (this.finalCall && !this.finalAnnounced) {
-      this.finalAnnounced = true;
-      this.ev('Una voce rimbomba nell\'arena: «Tributi, il Monolite vi attende». Le barriere avanzano da ogni lato. È il richiamo finale.', { kind: 'phase', important: true });
-      // le alleanze si spezzano
-      const broken = new Set();
-      for (const t of alive) {
-        for (const aid of t.allies) {
-          const key = [t.id, aid].sort().join('-');
-          if (broken.has(key)) continue;
-          broken.add(key);
-          this.ev(N.line(rng, 'allianceBroken', t, this.byId(aid)), { ids: [t.id, aid], kind: 'ally', important: true });
-        }
-      }
-      alive.forEach((t) => { t.allies = []; });
-    }
-
-    // regali degli sponsor
-    for (const g of this.sponsorQueue) {
-      const to = this.byId(g.to);
-      if (!to || !to.alive) continue;
-      const item = g.gift === 'arma' ? this.randomWeapon() : g.gift;
-      if (this.giveItem(to, item)) {
-        this.ev(N.line(rng, 'sponsor', to, null, { item: this.itemName(item) }), { ids: [to.id, g.from], kind: 'sponsor', important: true });
-      }
-    }
-    this.sponsorQueue = [];
-
-    // movimenti e azioni iniziali
+    // azioni iniziali
     const order = this.shuffle(alive);
     const bloodbath = this.isBloodbath();
     for (const t of order) {
@@ -424,25 +494,7 @@ export class Game {
         }
         continue;
       }
-      if (this.finalCall) {
-        if (t.zone !== 'centro') this.moveTo(t, 'centro');
-        if (c.action === 'caccia') P.hunters.add(t.id);
-        if (c.action === 'nascondi') P.hiders.add(t.id);
-        continue;
-      }
-      if (c.action === 'muovi' && c.target) {
-        const moves = this.moveTo(t, c.target);
-        const kind = this.time === 'notte' ? 'moveNight' : 'move';
-        this.ev(N.line(rng, kind, t, null, { zona: ZONE_BY_ID[c.target].name }), { ids: [t.id], moves, kind: t.isHuman ? 'move' : 'minor', important: t.isHuman });
-      } else if (c.action === 'caccia') {
-        P.hunters.add(t.id);
-      } else if (c.action === 'nascondi') {
-        P.hiders.add(t.id);
-      }
-    }
-    if (this.finalCall) {
-      const moves = Object.fromEntries(alive.map((t) => [t.id, 'centro']));
-      this.ev('Gli ultimi tributi si ritrovano faccia a faccia ai piedi del Monolite.', { ids: alive.map((t) => t.id), moves, kind: 'phase', important: true });
+      if (c.action === 'nascondi') P.hiders.add(t.id);
     }
 
     // bagno di sangue: bottino al Monolite e ai margini
@@ -471,7 +523,7 @@ export class Game {
           const dead = this.hurt(t, 30 + this.r() * 20);
           if (dead) {
             this.kill(t, 'gas');
-            this.ev(N.line(rng, 'zoneSealedDeath', t, null, { zona: zname }), { ids: [t.id], deaths: [t.id], kind: 'death', important: true });
+            this.ev(N.line(rng, 'zoneSealedDeath', t, null, { zona: zname }), { ids: [t.id], deaths: [t.id], kind: 'death', important: true, cause: { type: 'gas' } });
           } else {
             const moves = this.moveTo(t, this.safeExitFrom(t.zone));
             this.ev(N.line(rng, 'zoneSealedHit', t, null, { zona: zname }), { ids: [t.id], moves, kind: 'hazard', important: t.isHuman });
@@ -491,18 +543,22 @@ export class Game {
       }
     }
 
-    // eventi dell'arena
-    if (this.day >= 2 && !this.finalCall && this.r() < 0.35) this.hazard();
+    // eventi dell'arena: natura impazzita o ibridi liberati dai Registi
+    if (!this.isBloodbath() && !this.finalCall && this.r() < (this.day === 1 ? 0.3 : 0.45)) this.hazard();
 
-    // incontri
-    P.encounters = this.findEncounters();
+    // incontri: nel bagno di sangue a caso, poi solo chi ha scelto qualcuno
     this.clashes = [];
-    for (const [a, b] of P.encounters) {
-      const clash = { a: a.id, b: b.id, choices: {} };
-      if (!a.isHuman) clash.choices[a.id] = chooseClash(this, a, b, rng);
-      if (!b.isHuman) clash.choices[b.id] = chooseClash(this, b, a, rng);
-      clash.human = a.isHuman || b.isHuman;
-      this.clashes.push(clash);
+    if (bloodbath) {
+      P.encounters = this.findEncounters();
+      for (const [a, b] of P.encounters) {
+        const clash = { a: a.id, b: b.id, choices: {}, mode: 'free' };
+        if (!a.isHuman) clash.choices[a.id] = chooseClash(this, a, b, rng);
+        if (!b.isHuman) clash.choices[b.id] = chooseClash(this, b, a, rng);
+        clash.human = a.isHuman || b.isHuman;
+        this.clashes.push(clash);
+      }
+    } else {
+      this.targetedEncounters();
     }
     if (this.clashes.some((c) => c.human)) {
       this.phase = 'clash';
@@ -510,6 +566,69 @@ export class Game {
       this.touch();
     } else {
       this.resolveSecondHalf();
+    }
+  }
+
+  // attacchi e proposte d'alleanza scelti nel turno di azione
+  targetedEncounters() {
+    const rng = this.rng;
+    const P = this.pending;
+    const used = new Set();
+    const intents = [];
+    for (const t of this.alive()) {
+      const c = this.choices.get(t.id);
+      if (!c || !['attacca', 'alleanza'].includes(c.action)) continue;
+      const b = this.byId(c.target);
+      if (!b || !b.alive) continue;
+      intents.push({ a: t, b, type: c.action });
+    }
+    const intentOf = (a, b) => intents.find((i) => i.a === a && i.b === b);
+    // prima le scelte reciproche, poi le altre in ordine casuale
+    const ordered = this.shuffle(intents).sort((x, y) => (intentOf(y.b, y.a) ? 1 : 0) - (intentOf(x.b, x.a) ? 1 : 0));
+    for (const { a, b, type } of ordered) {
+      if (used.has(a.id)) continue;
+      if (b.zone !== a.zone) {
+        this.ev(N.line(rng, 'targetGone', a, b), { ids: [a.id, b.id], kind: 'minor', important: a.isHuman });
+        continue;
+      }
+      if (used.has(b.id)) {
+        this.ev(N.line(rng, 'targetBusy', a, b), { ids: [a.id, b.id], kind: 'minor', important: a.isHuman || b.isHuman });
+        continue;
+      }
+      const rev = intentOf(b, a);
+      used.add(a.id);
+      used.add(b.id);
+      P.foundSomeone.add(a.id);
+      if (rev) {
+        // si sono scelti a vicenda: nessuna domanda, si va dritti all'esito
+        this.clashes.push({ a: a.id, b: b.id, choices: { [a.id]: type, [b.id]: rev.type }, mode: 'mutual', human: false });
+        continue;
+      }
+      if (type === 'attacca' && P.hiders.has(b.id) && !this.finalCall) {
+        const hide = 0.1 + b.stats.furtivita * 0.07 + ZONE_BY_ID[b.zone].cover * 0.05 + (this.time === 'notte' ? 0.1 : 0);
+        if (this.r() < hide) {
+          used.delete(b.id);
+          this.ev(N.line(rng, 'hideSaved', a, b), { ids: [a.id, b.id], kind: 'minor', important: a.isHuman || b.isHuman });
+          continue;
+        }
+      }
+      const mode = type === 'attacca' ? 'attacked' : 'proposal';
+      const clash = { a: a.id, b: b.id, choices: { [a.id]: type }, mode };
+      if (!b.isHuman) clash.choices[b.id] = chooseClash(this, b, a, rng, mode);
+      clash.human = b.isHuman;
+      this.clashes.push(clash);
+    }
+    // richiamo finale: non ci si può più nascondere, chi è rimasto libero si trova faccia a faccia
+    if (this.finalCall) {
+      const free = this.shuffle(this.alive().filter((t) => !used.has(t.id)));
+      for (let i = 0; i + 1 < free.length; i += 2) {
+        const [a, b] = [free[i], free[i + 1]];
+        const clash = { a: a.id, b: b.id, choices: {}, mode: 'free' };
+        if (!a.isHuman) clash.choices[a.id] = chooseClash(this, a, b, rng);
+        if (!b.isHuman) clash.choices[b.id] = chooseClash(this, b, a, rng);
+        clash.human = a.isHuman || b.isHuman;
+        this.clashes.push(clash);
+      }
     }
   }
 
@@ -550,7 +669,7 @@ export class Game {
         this.ev(N.hazardLine(rng, key, 'escape', t), { ids: [t.id], kind: 'hazard', important: t.isHuman });
       } else if (this.hurt(t, 25 + this.r() * 25)) {
         this.kill(t, key);
-        this.ev(N.hazardLine(rng, key, 'death', t), { ids: [t.id], deaths: [t.id], kind: 'death', important: true });
+        this.ev(N.hazardLine(rng, key, 'death', t), { ids: [t.id], deaths: [t.id], kind: 'death', important: true, cause: { type: 'evento', hazard: key } });
       } else {
         this.ev(N.hazardLine(rng, key, 'hit', t), { ids: [t.id], kind: 'hazard', important: t.isHuman });
       }
@@ -605,13 +724,19 @@ export class Game {
 
   submitClash(id, choice) {
     if (this.phase !== 'clash') return false;
-    if (!['attacca', 'fuggi', 'alleanza'].includes(choice)) return false;
     const clash = this.clashes.find((c) => (c.a === id || c.b === id) && !c.choices[id]);
-    if (!clash) return false;
+    if (!clash || !this.clashOptions(clash).includes(choice)) return false;
     clash.choices[id] = choice;
     this.touch();
     if (this.clashes.every((c) => c.choices[c.a] && c.choices[c.b])) this.resolveSecondHalf();
     return true;
+  }
+
+  // risposte possibili: a chi è attaccato rispondi/scappa, a chi riceve una proposta accetta/rifiuta/tradisci
+  clashOptions(clash) {
+    if (clash.mode === 'attacked') return ['attacca', 'fuggi'];
+    if (clash.mode === 'proposal') return ['alleanza', 'fuggi', 'attacca'];
+    return ['attacca', 'fuggi', 'alleanza'];
   }
 
   endClash() {
@@ -625,7 +750,7 @@ export class Game {
     // scelte automatiche per chi non ha risposto
     for (const c of this.clashes) {
       for (const [me, other] of [[c.a, c.b], [c.b, c.a]]) {
-        if (!c.choices[me]) c.choices[me] = chooseClash(this, this.byId(me), this.byId(other), rng);
+        if (!c.choices[me]) c.choices[me] = chooseClash(this, this.byId(me), this.byId(other), rng, c.mode);
       }
     }
     for (const c of this.clashes) {
@@ -633,14 +758,6 @@ export class Game {
       const b = this.byId(c.b);
       if (!a.alive || !b.alive) continue;
       this.resolveEncounter(a, b, c.choices[a.id], c.choices[b.id]);
-    }
-
-    // cacciatori che non hanno trovato nessuno
-    for (const id of P.hunters) {
-      const t = this.byId(id);
-      if (t.alive && !P.foundSomeone.has(id) && !this.isBloodbath()) {
-        this.ev(N.line(rng, 'huntNothing', t, null, { zona: ZONE_BY_ID[t.zone].name }), { ids: [t.id], kind: 'minor', important: t.isHuman });
-      }
     }
 
     // fine del bagno di sangue: chi è al Monolite ai margini si disperde
@@ -677,11 +794,19 @@ export class Game {
       if (t.energy <= 0 && !this.finalCall) {
         if (this.hurt(t, 15)) {
           this.kill(t, 'fame');
-          this.ev(N.line(rng, 'hungerDeath', t), { ids: [t.id], deaths: [t.id], kind: 'death', important: true });
+          this.ev(N.line(rng, 'hungerDeath', t), { ids: [t.id], deaths: [t.id], kind: 'death', important: true, cause: { type: 'fame' } });
         } else {
           this.ev(N.line(rng, 'hungerHurt', t), { ids: [t.id], kind: 'minor', important: t.isHuman });
         }
       }
+    }
+
+    // l'uccisione più brutale della fase, raccontata per intero
+    const brutalest = P.events.filter((e) => e.brutal && e.cause?.killer).sort((x, y) => y.brutal - x.brutal)[0];
+    if (brutalest) {
+      const k = this.byId(brutalest.cause.killer);
+      const v = this.byId(brutalest.deaths[0]);
+      this.ev(N.brutalLine(rng, brutalest.cause.weapon, k, v), { ids: [k.id, v.id], kind: 'brutal', important: true, victim: v.id });
     }
 
     // memoriale a fine notte o a fine partita
@@ -775,9 +900,11 @@ export class Game {
       this.hurt(w, Math.max(0, 14 - diff * 2));
       if (w.hp <= 0) w.hp = 5;
     }
+    const hpBefore = l.hp;
     if (this.hurt(l, dmg)) {
       this.kill(l, 'scontro', w);
-      this.ev(N.line(rng, 'fightKill', w, l, { conArma }), { ids: [w.id, l.id], deaths: [l.id], kind: 'death', important: true });
+      const brutal = Math.round(dmg - hpBefore + diff * 5);
+      this.ev(N.line(rng, 'fightKill', w, l, { conArma }), { ids: [w.id, l.id], deaths: [l.id], kind: 'death', important: true, cause: { type: 'arma', weapon: weapon ? weapon.id : 'mani', killer: w.id }, brutal });
       // bottino dal caduto
       const lw = weaponOf(l);
       if (lw && this.giveItem(w, lw.id)) {
@@ -822,7 +949,7 @@ export class Game {
       last.alive = true;
       last.hp = 1;
       this.winnerId = last.id;
-      this.ev(`Contro ogni previsione, [[${last.id}]] respira ancora. I medici dell'arena lo confermano.`, { ids: [last.id], kind: 'phase', important: true });
+      this.ev(`Contro ogni previsione, [[${last.id}]] respira ancora. I medici dell'arena confermano il battito.`, { ids: [last.id], kind: 'phase', important: true });
     }
     const w = this.byId(this.winnerId);
     this.ev(`[[${w.id}]] del Settore ${w.sector} è l'ultimo tributo in piedi. I Giochi sono finiti.`, { ids: [w.id], kind: 'winner', important: true });
@@ -832,12 +959,13 @@ export class Game {
     const P = this.pending;
     // resoconto personale per i telefoni
     this.reports = new Map();
-    for (const e of P.events) {
+    P.events.forEach((e, i) => {
       for (const id of e.ids) {
         if (!this.reports.has(id)) this.reports.set(id, []);
-        this.reports.get(id).push(e.text);
+        this.reports.get(id).push({ i, text: e.text });
       }
-    }
+    });
+    this.narrIndex = -1; // fin dove è arrivato il narratore
     this.narration = {
       id: `${this.day}-${this.time}`,
       title: N.phaseTitle(this.day, this.time),
@@ -855,8 +983,25 @@ export class Game {
     this.touch();
   }
 
+  // lo schermo principale segnala l'evento che sta raccontando: i morti fin lì diventano noti ai telefoni
+  narrationProgress(id, index) {
+    if (this.phase !== 'narration' || !this.narration || id !== this.narration.id) return;
+    const i = Math.min(Number(index) | 0, this.narration.events.length - 1);
+    if (i <= this.narrIndex) return;
+    for (let k = this.narrIndex + 1; k <= i; k++) for (const d of this.narration.events[k].deaths || []) this.revealed.add(d);
+    this.narrIndex = i;
+    this.touch();
+  }
+
+  // morte avvenuta ma non ancora raccontata: per tutti è ancora in vita
+  hiddenDeath(t) {
+    return !t.alive && !this.revealed.has(t.id) && (this.phase === 'clash' || this.phase === 'narration');
+  }
+
   narrationDone() {
     if (this.phase !== 'narration') return;
+    for (const t of this.tributes) if (!t.alive) this.revealed.add(t.id);
+    this.narrIndex = Infinity;
     if (this.winnerId) {
       this.phase = 'ended';
       this.timerEnd = null;
@@ -908,7 +1053,7 @@ export class Game {
       hp: t.hp,
       energy: t.energy,
       zone: t.zone,
-      alive: t.alive,
+      alive: t.alive || this.hiddenDeath(t),
       kills: t.kills,
       allies: t.allies,
       weapon: w ? w.label : null,
@@ -925,6 +1070,7 @@ export class Game {
   publicState() {
     return {
       phase: this.phase,
+      step: this.step,
       day: this.day,
       time: this.time,
       timerEnd: this.timerEnd,
@@ -950,13 +1096,24 @@ export class Game {
     if (clash) {
       const opp = this.byId(clash.a === id ? clash.b : clash.a);
       clashView = {
+        mode: clash.mode,
+        attacker: clash.a !== id,
+        options: this.clashOptions(clash),
         opponent: { avatar: this.publicTribute(opp).avatar, name: opp.name, surname: opp.surname, sector: opp.sector, isHuman: opp.isHuman, color: opp.color, weapon: weaponOf(opp)?.label || null, hp: opp.hp },
         chosen: clash.choices[id] || null,
       };
     }
     const choice = this.choices.get(id);
+    const hidden = this.hiddenDeath(t);
+    const seen = this.phase === 'narration' ? this.narrIndex : Infinity;
+    const choiceView = this.phase === 'action' && choice ? {
+      action: choice.action,
+      label: ACTION_LABELS[choice.action]?.label,
+      target: choice.target ? (ZONE_BY_ID[choice.target]?.name || (() => { const x = this.byId(choice.target); return x ? `${x.name} ${x.surname}` : null; })()) : null,
+    } : null;
     return {
       phase: this.phase,
+      step: this.step,
       day: this.day,
       time: this.time,
       timerEnd: this.timerEnd,
@@ -966,21 +1123,31 @@ export class Game {
       me: {
         ...this.publicTribute(t),
         stats: t.stats,
+        alive: t.alive || hidden,
         zoneName: ZONE_BY_ID[t.zone].name,
         zoneClosing: this.closing.includes(t.zone),
         allyNames: t.allies.map((a) => { const x = this.byId(a); return `${x.name} ${x.surname}`; }),
       },
       options: this.phase === 'action' && !this.choices.has(id) ? this.optionsFor(t) : [],
-      chosen: this.phase === 'action' && choice ? { action: choice.action, label: ACTION_LABELS[choice.action]?.label, target: choice.target ? ZONE_BY_ID[choice.target].name : null } : null,
+      chosen: choiceView,
+      // mappa del telefono: zone chiuse e in chiusura, chi è nella tua zona (solo nel turno di azione)
+      map: { closed: [...this.closed], closing: this.closing },
+      near: this.phase === 'action' && this.step === 'act' && t.alive ? this.peopleNear(t) : [],
       clash: clashView,
       waitingClash: this.phase === 'clash' && !clash,
-      report: (this.reports.get(id) || []).map((s) => this.resolveNames(s)),
-      sponsor: !t.alive && this.phase !== 'ended'
+      report: (this.reports.get(id) || []).filter((r) => r.i <= seen).map((r) => this.resolveNames(r.text)),
+      sponsor: !t.alive && !hidden && this.phase !== 'ended'
         ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${x.name} ${x.surname}`, sector: x.sector, hp: x.hp, color: x.color })) }
         : null,
       winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${w.name} ${w.surname}`, sector: w.sector }; })() : null,
-      placement: !t.alive && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,
+      placement: !t.alive && !hidden && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,
+      killedBy: !t.alive && !hidden ? this.killerOf(t) : null,
     };
+  }
+
+  killerOf(t) {
+    const k = t.killedBy && this.byId(t.killedBy);
+    return k ? `${k.name} ${k.surname}` : null;
   }
 
   resolveNames(s) {

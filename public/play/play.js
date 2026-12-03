@@ -1,12 +1,15 @@
 // Telefono del giocatore: ingresso, doti, scelte segrete, scontri, sponsor.
 import { esc, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
+import { miniMap } from './minimap.js';
 
 const socket = io();
 const TOKEN_KEY = 'arena-token';
 let info = null;
 let view = null;
 let draftStats = null;
-let pendingAction = null; // azione con destinazione da scegliere
+let pendingAction = null; // azione con destinazione da scegliere (bagno di sangue)
+let pickZone = null; // zona toccata sulla mappa nel turno di spostamento
+let pickPerson = null; // persona scelta nel turno di azione
 let sponsorTarget = null;
 let lastPhaseKey = '';
 
@@ -62,10 +65,13 @@ socket.on('player:state', (v) => {
   if (!v) { setToken(null); show('s-join'); return; }
   syncClock(v.serverNow);
   document.documentElement.style.setProperty('--me', v.me.color || '#d8b45a');
-  const key = `${v.phase}-${v.day}-${v.time}`;
+  const key = `${v.phase}-${v.step}-${v.day}-${v.time}`;
   if (key !== lastPhaseKey) {
     lastPhaseKey = key;
     pendingAction = null;
+    pickZone = null;
+    pickPerson = null;
+    if (prev && prev.me.alive && !v.me.alive) vibrate([400, 150, 400, 150, 800]);
     if (v.phase === 'clash' && v.clash) vibrate([200, 100, 200]);
     else if (v.phase === 'action' && v.me.alive) vibrate(120);
   }
@@ -138,6 +144,53 @@ function statusCard(v) {
     ${tags.length ? `<div class="tags">${tags.join('')}</div>` : ''}`;
 }
 
+function mapFor(v, extra = {}) {
+  if (!info) return '';
+  return miniMap(info.zones, { me: v.me, near: v.near || [], closed: v.map?.closed || [], closing: v.map?.closing || [], ...extra });
+}
+
+function personCard(p, sel) {
+  return `<button class="person ${sel ? 'sel' : ''} ${p.ally ? 'ally' : ''}" data-person="${p.id}" style="${p.isHuman ? `--pc:${p.color}` : ''}">
+    <span class="d ${p.avatar ? 'has-img' : ''}" style="${p.isHuman ? `background-color:${p.color};` : ''}${p.avatar ? `background-image:url('${esc(p.avatar)}')` : ''}">${p.avatar ? '' : esc(p.name[0])}</span>
+    <span class="pn"><b>${esc(p.name)}</b><small>Settore ${p.sector}${p.weapon ? ` · ${esc(p.weapon)}` : ''}${p.ally ? ' · alleanza' : ''}</small></span></button>`;
+}
+
+// turno di spostamento: resti o tocchi una zona vicina sulla mappa
+function renderMove(v) {
+  const move = v.options.find((o) => o.action === 'muovi');
+  const targets = move ? move.targets : [];
+  const sel = targets.find((t) => t.id === pickZone);
+  return `<div class="card step-card"><div class="step-eyebrow">Turno 1 di 2 · Spostamento</div>
+    <h2>Ti sposti?</h2><p class="muted small">Tocca una zona illuminata sulla mappa, oppure resta dove sei.</p>
+    <div class="map-box">${mapFor(v, { near: [], selectable: targets.map((t) => t.id), selected: pickZone })}</div>
+    <div class="zone-chips">${targets.map((t) => `<button class="chip ${t.id === pickZone ? 'sel' : ''} ${t.closing ? 'closing' : ''}" data-zone="${t.id}">${esc(t.name)}${t.closing ? ' ⚠' : ''}</button>`).join('')}</div>
+    ${sel ? `<button class="btn gold" id="go-zone">Vai a ${esc(sel.name)}</button>` : ''}
+    <button class="btn ${sel ? '' : 'gold'}" id="stay">Resta: ${esc(v.me.zoneName)}</button></div>`;
+}
+
+// turno di azione: ambiente oppure una persona della tua zona
+function renderAct(v) {
+  const has = (a) => v.options.find((o) => o.action === a);
+  const people = has('attacca')?.people || [];
+  const allyable = new Set((has('alleanza')?.people || []).map((p) => p.id));
+  const sel = people.find((p) => p.id === pickPerson);
+  const where = v.me.zone === 'centro' ? 'al Monolite' : `in ${v.me.zoneName}`;
+  const env = ['cerca', 'nascondi'].filter(has).map((a) => {
+    const o = has(a);
+    return `<button class="opt" data-action="${a}"><b>${a === 'cerca' ? '🍃 ' : '🌙 '}${esc(o.label)}</b><small>${esc(o.desc)}</small></button>`;
+  }).join('');
+  const who = people.length
+    ? `<div class="people">${people.map((p) => personCard(p, p.id === pickPerson)).join('')}</div>
+      ${sel ? `<div class="person-actions"><button class="cbtn attack small" data-act="attacca"><span>⚔ Attacca</span><small>Potrà rispondere o scappare</small></button>
+        ${allyable.has(sel.id) ? '<button class="cbtn ally small" data-act="alleanza"><span>🤝 Proponi alleanza</span><small>Deciderà se accettare</small></button>' : ''}</div>` : '<p class="muted small">Tocca una persona per scegliere cosa fare. Hai una sola scelta.</p>'}`
+    : '<p class="muted small">Non c\'è nessuno qui con te. Almeno per ora.</p>';
+  return `<div class="card step-card"><div class="step-eyebrow">${v.finalCall ? 'Richiamo finale' : 'Turno 2 di 2 · Azione'}</div>
+    <h2>Sei ${esc(where)}</h2><p class="muted small">${people.length ? `Qui con te: ${people.length} ${people.length === 1 ? 'persona' : 'persone'}.` : ''}</p>
+    <div class="map-box">${mapFor(v)}</div>
+    <h3>L'ambiente</h3><div class="options">${env}</div>
+    <h3>Le persone</h3>${who}</div>`;
+}
+
 function renderGame() {
   const v = view;
   show('s-game');
@@ -145,18 +198,21 @@ function renderGame() {
   $('#g-zone').textContent = v.finalCall ? 'Richiamo finale al Monolite' : ZONE_WORD(v);
   $('#g-status').innerHTML = statusCard(v);
   const main = $('#g-main');
-  if (v.phase === 'action' && v.options.length) {
+  if (v.phase === 'action' && v.options.length && !v.bloodbath) {
+    main.innerHTML = v.step === 'move' ? renderMove(v) : renderAct(v);
+  } else if (v.phase === 'action' && v.options.length) {
     if (pendingAction) {
       const opt = v.options.find((o) => o.action === pendingAction);
       main.innerHTML = `<div class="card"><button class="back" id="back">‹ Indietro</button><h2>${esc(opt.label)}: dove?</h2>
+        <div class="map-box">${mapFor(v, { near: [], selectable: opt.targets.map((t) => t.id) })}</div>
         <div class="targets">${opt.targets.map((t) => `<button class="target ${t.closing ? 'closing' : ''}" data-target="${t.id}">${esc(t.name)}</button>`).join('')}</div></div>`;
     } else {
-      const title = v.bloodbath ? 'Il gong sta per suonare. Cosa fai?' : 'Cosa fai?';
-      main.innerHTML = `<div class="options"><div class="muted small">${title}</div>${v.options.map((o) => `<button class="opt" data-action="${o.action}"><b>${esc(o.label)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>`;
+      main.innerHTML = `<div class="options"><div class="muted small">Il gong sta per suonare. Cosa fai?</div>${v.options.map((o) => `<button class="opt" data-action="${o.action}"><b>${esc(o.label)}</b><small>${esc(o.desc)}</small></button>`).join('')}</div>`;
     }
   } else if (v.phase === 'action' && v.chosen) {
     main.innerHTML = `<div class="card chosen"><div class="muted small caps">Scelta inviata</div><div class="big">${esc(v.chosen.label)}${v.chosen.target ? ` → ${esc(v.chosen.target)}` : ''}</div>
-      <div class="muted small">Aspetta gli altri tributi.</div></div>`;
+      <div class="muted small">${v.step === 'move' ? 'Quando tutti hanno scelto, vedrai dove ti trovi e chi c\'è con te.' : 'Aspetta gli altri tributi.'}</div>
+      <div class="map-box">${mapFor(v)}</div></div>`;
   } else if (v.phase === 'clash') {
     main.innerHTML = '<div class="card watch"><div class="eye">⚔</div><p>Altri tributi si stanno affrontando.<br>Guarda lo schermo grande.</p></div>';
   } else {
@@ -170,7 +226,24 @@ function renderGame() {
 $('#g-main').addEventListener('click', (e) => {
   const opt = e.target.closest('[data-action]');
   const tgt = e.target.closest('[data-target]');
+  const zone = e.target.closest('[data-zone]');
+  const person = e.target.closest('[data-person]');
+  const act = e.target.closest('[data-act]');
   if (e.target.id === 'back') { pendingAction = null; renderGame(); return; }
+  if (e.target.closest('#stay')) { send('player:choose', { action: 'resta' }); return; }
+  if (e.target.closest('#go-zone') && pickZone) { send('player:choose', { action: 'muovi', target: pickZone }); return; }
+  if (zone && view.step === 'move') {
+    const move = view.options.find((o) => o.action === 'muovi');
+    if (move && move.targets.some((t) => t.id === zone.dataset.zone)) { pickZone = zone.dataset.zone; renderGame(); }
+    return;
+  }
+  if (zone && pendingAction) {
+    const o = view.options.find((x) => x.action === pendingAction);
+    if (o.targets.some((t) => t.id === zone.dataset.zone)) { send('player:choose', { action: pendingAction, target: zone.dataset.zone }); pendingAction = null; }
+    return;
+  }
+  if (person) { pickPerson = pickPerson === person.dataset.person ? null : person.dataset.person; renderGame(); return; }
+  if (act && pickPerson) { send('player:choose', { action: act.dataset.act, target: pickPerson }); return; }
   if (opt) {
     const o = view.options.find((x) => x.action === opt.dataset.action);
     if (o.targets) { pendingAction = o.action; renderGame(); return; }
@@ -183,15 +256,24 @@ $('#g-main').addEventListener('click', (e) => {
 });
 
 // ---------- scontro ----------
+const CLASH_TEXT = {
+  attacked: { eyebrow: 'Ti attaccano!', buttons: { attacca: ['Rispondi', 'Combatti: conta la Forza e l\'arma'], fuggi: ['Scappa', 'Conta l\'Agilità'] } },
+  proposal: { eyebrow: 'Ti propone un\'alleanza', buttons: { alleanza: ['Accetta', 'Vi guarderete le spalle'], fuggi: ['Rifiuta', 'Ognuno per la sua strada'], attacca: ['Tradisci', 'Colpisci mentre abbassa la guardia'] } },
+  free: { eyebrow: 'Faccia a faccia', buttons: { attacca: ['Attacca', 'Conta la Forza e l\'arma'], fuggi: ['Fuggi', 'Conta l\'Agilità'], alleanza: ['Proponi alleanza', 'Solo se lo vuole anche l\'altro'] } },
+};
+const CLASH_CLS = { attacca: 'attack', fuggi: 'flee', alleanza: 'ally' };
 function renderClash() {
   const c = view.clash;
   show('s-clash');
+  const T = CLASH_TEXT[c.mode] || CLASH_TEXT.free;
   const o = c.opponent;
-  const desc = [`Settore ${o.sector}`, o.weapon ? `impugna: ${o.weapon}` : 'sembra disarmato', o.hp < 50 ? 'è ferito' : 'sembra in forze'];
+  const desc = [`Settore ${o.sector}`, o.weapon ? `impugna: ${o.weapon}` : 'sembra disarmato', o.hp < 50 ? 'ha delle ferite' : 'sembra in forze'];
+  $('.clash-eyebrow').textContent = T.eyebrow;
+  $('#s-clash').dataset.mode = c.mode;
   $('#c-opp').innerHTML = `${o.avatar ? `<div class="opp-face" style="background-image:url('${esc(o.avatar)}')"></div>` : ''}<div class="oname" style="${o.isHuman ? `color:${o.color}` : ''}">${esc(o.name)} ${esc(o.surname)}</div><div class="odesc">${desc.join(' · ')}</div>`;
+  $('#c-buttons').innerHTML = (c.options || Object.keys(T.buttons)).map((k) => `<button class="cbtn ${CLASH_CLS[k]}" data-c="${k}"><span>${T.buttons[k][0]}</span><small>${T.buttons[k][1]}</small></button>`).join('');
   $('#s-clash').classList.toggle('picked', !!c.chosen);
-  const labels = { attacca: 'Attacca', fuggi: 'Fuggi', alleanza: 'Proponi alleanza' };
-  $('#c-wait').innerHTML = c.chosen ? `<div class="muted small caps">Hai scelto</div><div class="big">${labels[c.chosen]}</div><p>Il destino si deciderà sullo schermo grande.</p>` : '';
+  $('#c-wait').innerHTML = c.chosen ? `<div class="muted small caps">Hai scelto</div><div class="big">${T.buttons[c.chosen]?.[0] || c.chosen}</div><p>Il destino si deciderà sullo schermo grande.</p>` : '';
 }
 $('#c-buttons').addEventListener('click', (e) => {
   const b = e.target.closest('[data-c]');
@@ -202,7 +284,7 @@ $('#c-buttons').addEventListener('click', (e) => {
 function renderDead() {
   const v = view;
   show('s-dead');
-  $('#d-place').textContent = v.placement ? `Posizione finale: ${v.placement}ª su 24.` : '';
+  $('#d-place').innerHTML = `${v.killedBy ? `Per mano di <b>${esc(v.killedBy)}</b>.<br>` : ''}${v.placement ? `Posizione finale: ${v.placement}ª su 24.` : ''}`;
   const sp = v.sponsor;
   if (!sp) { $('#d-sponsor').innerHTML = ''; return; }
   if (!sp.canGift) {

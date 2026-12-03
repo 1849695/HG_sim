@@ -37,8 +37,8 @@ server/
   data.js       settori, zone e adiacenze, armi, colori, nomi casuali
   tts.js        voce generata dal server: Piper offline o Fish Audio (lettura di .env, cache, rotta /api/tts)
 public/
-  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js)
-  play/         pagina telefono (index.html, play.css, play.js)
+  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js, killcam.js)
+  play/         pagina telefono (index.html, play.css, play.js, minimap.js)
   shared/       font e utilità comuni
 scripts/simulate.js
 scripts/scarica-voce.js
@@ -47,13 +47,15 @@ docs/DESIGN.md
 
 ## Flusso delle fasi (server/game.js)
 
-`lobby → action → (clash) → narration → action → … → ended`
+`lobby → action(step 'move' → step 'act') → (clash) → narration → action → … → ended`
 
-- `beginAction()` apre la fase decisionale e annuncia le zone in chiusura.
+- `beginAction()` apre la fase decisionale (passo `move`: restare o spostarsi in una zona vicina) e annuncia le zone in chiusura. Bagno di sangue e chiamata finale hanno solo il passo `act`.
+- `endMove()` completa gli spostamenti mancanti con `chooseMove`, applica sponsor e movimenti e apre il passo `act`: ambiente (`cerca`, `nascondi`) oppure una persona della zona (`attacca`, `alleanza`).
 - `endAction()` completa le scelte mancanti con `chooseAction` e chiama `resolveFirstHalf()`.
-- `resolveFirstHalf()` applica sponsor, movimenti, bottino, zone sigillate, ricerca, eventi, e trova gli incontri. Se un incontro coinvolge un giocatore vero si passa a `clash`.
-- `resolveSecondHalf()` risolve gli scontri, la fame, le cure, il memoriale e chiama `startNarration()`.
-- Lo schermo principale invia `host:narration-done` a fine racconto; c'è un timeout di sicurezza nel caso il main non risponda.
+- `resolveFirstHalf()` applica bottino, zone sigillate, ricerca, riposo, eventi casuali (naturali o ibridi), e crea gli incontri mirati (`targetedEncounters`). Se il bersaglio è un giocatore vero si passa a `clash` (modi `attacked`, `proposal`, `free`).
+- `resolveSecondHalf()` risolve gli scontri, la fame, le cure, l'uccisione più brutale, il memoriale e chiama `startNarration()`.
+- Le morti restano nascoste ai telefoni finché lo schermo principale non invia `host:narration-progress {index}` arrivato a quell'evento; poi `host:narration-done` a fine racconto (c'è un timeout di sicurezza).
+- Alla fine del racconto lo schermo mostra la kill cam (`public/host/killcam.js`, animazioni SVG/CSS originali per causa di morte) e poi il resoconto. Sulla mappa i tributi si vedono solo durante il racconto; restano fissi solo i segni dei caduti.
 - `tick()` è chiamato dal server ogni 400 ms e fa scadere i timer.
 
 Ogni evento della cronaca è `{ text, ids, kind, deaths, moves, important, zones? }`. `moves` e `deaths` permettono allo schermo di animare la mappa evento per evento partendo da `narration.startZones`.
