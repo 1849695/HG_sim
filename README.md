@@ -39,7 +39,7 @@ Gioco di sopravvivenza **narrativo e interattivo** per serate tra amici. Ventiqu
 npm install
 ```
 
-4. Facoltativo ma consigliato: scarica la **voce narrante italiana gratuita** (circa 65 MB, una volta sola):
+4. Facoltativo ma consigliato: scarica la **voce narrante italiana gratuita** (circa 130 MB, una volta sola):
 
 ```bash
 npm run voce
@@ -69,11 +69,12 @@ La musica parte al primo clic sulla pagina (i browser non permettono l'audio aut
 
 Lo schermo principale legge ad alta voce ogni frase della cronaca e, all'apertura di ogni resoconto, fa un riassunto brevissimo della fase (chi è caduto, alleanze, quanti restano). Mentre parla, la musica si abbassa.
 
-#### Voce Piper (gratuita, offline, consigliata)
+#### Voce locale (gratuita, offline, consigliata)
 
-`npm run voce` scarica **Paola**, una voce italiana di [Piper](https://github.com/rhasspy/piper) che gira interamente sul tuo computer: è gratuita, non serve nessun account e funziona anche senza internet. Viene eseguita dal pacchetto `sherpa-onnx-node`, installato da `npm install`. All'avvio il terminale scrive "Voce narrante: Paola (Piper, offline)".
+`npm run voce` scarica **Nicola**, una voce maschile italiana di [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) che gira interamente sul tuo computer: è gratuita, non serve nessun account e funziona anche senza internet. Viene eseguita dal pacchetto `sherpa-onnx-node`, installato da `npm install`. All'avvio il terminale scrive "Voce narrante: Nicola (Kokoro, offline)".
 
-- Voce maschile (qualità più bassa): `npm run voce -- riccardo`. Con più voci installate, scegli quale usare con `PIPER_VOICE=riccardo` nel file `.env`.
+- Per cambiare voce: `npm run voce paola` (femminile, Piper), `npm run voce sara` (femminile, Kokoro) o `npm run voce riccardo` (maschile, Piper, qualità più bassa). Il comando scarica la voce se manca e la rende quella in uso; poi riavvia `npm start`.
+- Per forzare una voce dal file `.env` scrivi `PIPER_VOICE=nicola` (senza `#` davanti).
 - I file della voce stanno nella cartella `voices/`, che non viene caricata su GitHub.
 
 #### Voci del sistema (senza installare niente)
@@ -152,7 +153,7 @@ Il design del gioco è in [docs/DESIGN.md](docs/DESIGN.md); la guida tecnica (an
 Codice: MIT, vedi [LICENSE](LICENSE).
 
 - **Musica ed effetti sonori**: generati in tempo reale dal browser (Web Audio), nessun file audio esterno.
-- **Voce narrante**: [Piper](https://github.com/rhasspy/piper) tramite [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), voce italiana "paola" dal dataset [Voice-Dataset-Italian](https://huggingface.co/datasets/paolapersico1/Voice-Dataset-Italian); in alternativa la sintesi vocale del browser (Web Speech API).
+- **Voce narrante**: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), voci italiane "im_nicola" e "if_sara", e [Piper](https://github.com/rhasspy/piper) tramite [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), voce italiana "paola" dal dataset [Voice-Dataset-Italian](https://huggingface.co/datasets/paolapersico1/Voice-Dataset-Italian); in alternativa la sintesi vocale del browser (Web Speech API).
 - **Font**: Cinzel e Inter (SIL Open Font License), tramite Fontsource.
 - **Avatar illustrati** generati con [DiceBear](https://www.dicebear.com) (MIT). Stili e autori:
   - Avventura: "Adventurer" di Lisa Wischofsky, CC BY 4.0

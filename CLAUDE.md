@@ -10,7 +10,7 @@ Il design completo è in [docs/DESIGN.md](docs/DESIGN.md). Leggilo prima di camb
 - **Contenuti originali**: niente nomi, luoghi, frasi o marchi di libri/film esistenti. Il centro dell'arena è "il Monolite", la nazione è Velaria, le regioni sono "Settori".
 - **Testi neutri rispetto al genere**: i giocatori inseriscono il proprio nome, quindi le frasi in `server/narrative.js` non devono usare participi o pronomi che presuppongono il genere (es. "viene colpito" → "i detriti travolgono {A}").
 - **Semplicità di installazione**: deve bastare `npm install && npm start`. Niente build, niente database, niente servizi esterni, niente CDN (i font sono serviti da `node_modules/@fontsource`, gli avatar sono generati dal server con `@dicebear`).
-- **Audio**: niente file musicali con licenze incerte; la musica è generata in `public/host/music.js`; la voce narrante usa la sintesi vocale del browser (`public/host/narrator.js`) oppure una voce generata dal server in `server/tts.js`: Piper gratuito e offline (`npm run voce`, cartella `voices/`, `sherpa-onnx-node` fissato alla 1.13.8) o Fish Audio se c'è `FISH_API_KEY` nel file `.env` (sempre facoltativi, mai obbligatori), quindi le frasi del racconto devono suonare bene anche lette ad alta voce.
+- **Audio**: niente file musicali con licenze incerte; la musica è generata in `public/host/music.js`; la voce narrante usa la sintesi vocale del browser (`public/host/narrator.js`) oppure una voce generata dal server in `server/tts.js`: voce locale gratuita e offline, Kokoro "Nicola" o Piper "Paola" (`npm run voce [nicola|sara|paola|riccardo]`, cartella `voices/` con `scelta.txt`, `sherpa-onnx-node` fissato alla 1.13.8) o Fish Audio se c'è `FISH_API_KEY` nel file `.env` (sempre facoltativi, mai obbligatori), quindi le frasi del racconto devono suonare bene anche lette ad alta voce.
 - Lo **schermo principale** è la vetrina del gioco: ogni modifica visiva va verificata con uno screenshot a 1600×900 e su un telefono 390×844.
 
 ## Comandi
@@ -21,7 +21,7 @@ npm start            # server su http://localhost:3000 (PORT=xxxx per cambiare p
 npm run dev          # come start, con riavvio automatico
 npm run simulate     # una partita solo-bot con il racconto in console
 npm run simulate -- 300   # 300 partite: controlla che nessuna si blocchi e la durata media
-npm run voce         # scarica la voce italiana gratuita Piper (paola; "-- riccardo" per quella maschile)
+npm run voce         # scarica e imposta la voce gratuita offline (nicola; oppure paola, sara, riccardo)
 ```
 
 Variabili d'ambiente (anche nel file `.env`, vedi `.env.example`): `PORT` (default 3000), `HOST_IP` (forza l'indirizzo mostrato nel QR se quello rilevato è sbagliato), `PIPER_VOICE`, `VOCE` (fish/browser), `FISH_API_KEY`, `FISH_VOICE_ID`, `FISH_MODEL`, `FISH_ALLOW_LAN`.
@@ -35,7 +35,7 @@ server/
   bot.js        scelte automatiche (bot e giocatori che non rispondono)
   narrative.js  frasi del racconto; i nomi sono marcati come [[id]]
   data.js       settori, zone e adiacenze, armi, colori, nomi casuali
-  tts.js        voce generata dal server: Piper offline o Fish Audio (lettura di .env, cache, rotta /api/tts)
+  tts.js        voce generata dal server: Kokoro/Piper offline o Fish Audio (lettura di .env, cache, rotta /api/tts)
 public/
   host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js, killcam.js)
   play/         pagina telefono (index.html, play.css, play.js, minimap.js)

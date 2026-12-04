@@ -1,11 +1,12 @@
 // Voce narrante generata dal server (facoltativa). Due motori, in quest'ordine:
-// 1. Piper (gratuito, offline, sul tuo computer): attivo se c'è una voce nella cartella voices/
-//    (si scarica con "npm run voce") e il pacchetto sherpa-onnx-node è installato.
+// 1. Voce locale (gratuita, offline, sul tuo computer): Kokoro "Nicola" o Piper "Paola", attiva se c'è
+//    una voce nella cartella voices/ (si scarica con "npm run voce") e sherpa-onnx-node è installato.
 // 2. Fish Audio (online, a pagamento): attivo se nel file .env c'è FISH_API_KEY.
 // Senza nessuno dei due lo schermo principale usa la sintesi vocale del browser.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import express from 'express';
 
 // legge un file .env semplice (CHIAVE=valore) senza dipendenze; le variabili già impostate vincono
@@ -35,44 +36,73 @@ function wav(samples, rate) {
   return buf;
 }
 
-// cerca una voce Piper in voices/ e prova a caricarla; null se manca qualcosa
-async function loadPiper(root) {
+// voci locali installate con "npm run voce <nome>" nella cartella voices/
+const LOCAL_VOICES = {
+  nicola: { dir: 'kokoro-int8-multi-lang-v1_0', kind: 'kokoro', sid: 36, label: 'Nicola (Kokoro, offline)' },
+  sara: { dir: 'kokoro-int8-multi-lang-v1_0', kind: 'kokoro', sid: 35, label: 'Sara (Kokoro, offline)' },
+  paola: { dir: 'vits-piper-it_IT-paola-medium', kind: 'piper', label: 'Paola (Piper, offline)' },
+  riccardo: { dir: 'vits-piper-it_IT-riccardo-x_low', kind: 'piper', label: 'Riccardo (Piper, offline)' },
+};
+const DEFAULT_ORDER = ['nicola', 'paola', 'riccardo', 'sara'];
+
+// voce scelta: PIPER_VOICE (o VOCE_NARRANTE) nel .env, altrimenti l'ultima scaricata con npm run voce,
+// altrimenti la prima installata nell'ordine predefinito
+function pickVoice(dir) {
+  const installed = DEFAULT_ORDER.filter((n) => fs.existsSync(path.join(dir, LOCAL_VOICES[n].dir, 'tokens.txt')));
+  if (!installed.length) return null;
+  const fromEnv = (process.env.VOCE_NARRANTE || process.env.PIPER_VOICE || '').trim().toLowerCase();
+  let fromFile = '';
+  try { fromFile = fs.readFileSync(path.join(dir, 'scelta.txt'), 'utf8').trim().toLowerCase(); } catch { /* nessuna scelta salvata */ }
+  for (const want of [fromEnv, fromFile]) {
+    if (!want) continue;
+    if (installed.includes(want)) return want;
+    console.warn(`  La voce "${want}" non è installata: lancia "npm run voce ${want}". Per ora uso ${installed[0]}.`);
+  }
+  return installed[0];
+}
+
+// carica la voce locale scelta con sherpa-onnx-node; null se manca qualcosa
+async function loadLocal(root) {
   const dir = path.join(root, 'voices');
-  let names = [];
-  try { names = fs.readdirSync(dir).filter((n) => n.startsWith('vits-piper-')); } catch { return null; }
-  if (!names.length) return null;
-  const want = process.env.PIPER_VOICE?.trim();
-  const name = names.find((n) => want && n.includes(want)) || names.find((n) => n.includes('paola')) || names[0];
-  const d = path.join(dir, name);
-  const model = fs.readdirSync(d).find((f) => f.endsWith('.onnx'));
-  if (!model) return null;
+  const name = pickVoice(dir);
+  if (!name) return null;
+  const v = LOCAL_VOICES[name];
+  const d = path.join(dir, v.dir);
   let sherpa;
   try { sherpa = (await import('sherpa-onnx-node')).default; } catch {
-    console.warn('  Voce Piper trovata ma manca il pacchetto sherpa-onnx-node: lancia di nuovo "npm install".');
+    console.warn('  Voce locale trovata ma manca il pacchetto sherpa-onnx-node: lancia di nuovo "npm install".');
     return null;
   }
   try {
-    const tts = new sherpa.OfflineTts({
-      model: { vits: { model: path.join(d, model), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data') }, numThreads: 2, provider: 'cpu' },
-      maxNumSentences: 1,
-    });
-    const label = name.replace('vits-piper-', '').replace(/^[a-z]{2}_[A-Z]{2}-/, '').replace(/-(x_low|low|medium|high)$/, '');
+    let model;
+    if (v.kind === 'kokoro') {
+      model = { kokoro: {
+        model: path.join(d, 'model.int8.onnx'), voices: path.join(d, 'voices.bin'), tokens: path.join(d, 'tokens.txt'),
+        dataDir: path.join(d, 'espeak-ng-data'), lexicon: `${path.join(d, 'lexicon-us-en.txt')},${path.join(d, 'lexicon-zh.txt')}`, lang: 'it',
+      } };
+    } else {
+      const onnx = fs.readdirSync(d).find((f) => f.endsWith('.onnx'));
+      if (!onnx) return null;
+      model = { vits: { model: path.join(d, onnx), tokens: path.join(d, 'tokens.txt'), dataDir: path.join(d, 'espeak-ng-data') } };
+    }
+    const tts = new sherpa.OfflineTts({ model: { ...model, numThreads: Math.max(2, Math.min(4, os.cpus().length - 1)), provider: 'cpu' }, maxNumSentences: 1 });
+    const sid = v.sid || 0;
     return {
-      label: `${label[0].toUpperCase()}${label.slice(1)} (Piper, offline)`,
+      label: v.label,
       async synth(text, speed) {
-        const a = tts.generateAsync ? await tts.generateAsync({ text, sid: 0, speed }) : tts.generate({ text, sid: 0, speed });
+        const a = tts.generateAsync ? await tts.generateAsync({ text, sid, speed }) : tts.generate({ text, sid, speed });
         return wav(a.samples, a.sampleRate);
       },
     };
   } catch (e) {
-    console.warn(`  Voce Piper non caricata (${e.message}).`);
+    console.warn(`  Voce ${name} non caricata (${e.message}).`);
     return null;
   }
 }
 
 export async function createTts(root) {
   loadEnv(path.join(root, '.env'));
-  const piper = process.env.VOCE === 'fish' || process.env.VOCE === 'browser' ? null : await loadPiper(root);
+  const piper = process.env.VOCE === 'fish' || process.env.VOCE === 'browser' ? null : await loadLocal(root);
   const key = process.env.FISH_API_KEY?.trim();
   const voice = process.env.FISH_VOICE_ID?.trim() || null;
   const model = process.env.FISH_MODEL?.trim() || 's3-pro';
