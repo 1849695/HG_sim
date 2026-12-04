@@ -10,6 +10,13 @@ import {
 import { chooseAction, chooseMove, chooseClash, weaponOf } from './bot.js';
 import * as N from './narrative.js';
 
+// durata: la partita deve chiudersi entro il Giorno 5
+const CLOSURES_PER_DAY = 3; // zone sigillate ogni giorno dal Giorno 2
+const FINAL_CALL_ALIVE = 6; // richiamo finale quando restano così pochi tributi…
+const FINAL_CALL_DAY = 4; // …o al più tardi all'alba del Giorno 4
+const HAZARD_CHANCE = { first: 0.35, later: 0.55, final: 0.5 }; // probabilità di un evento casuale per fase
+const LAST_DAY = 5; // alla notte del Giorno 5 resta per forza un solo vincitore
+
 // nome mostrato: il nickname dei giocatori, nome e cognome dei tributi automatici
 const fullName = (t) => [t.name, t.surname].filter(Boolean).join(' ');
 
@@ -57,6 +64,7 @@ export class Game {
     this.narration = null;
     this.reports = new Map(); // id -> righe dell'ultimo turno che lo riguardano
     this.sponsorQueue = [];
+    this.summonQueue = []; // eventi scatenati dai giocatori eliminati, uno al giorno ciascuno
     this.deathCounter = 0;
     this.fallenSinceMemorial = [];
     this.winnerId = null;
@@ -136,6 +144,7 @@ export class Game {
       deathOrder: null,
       cause: null,
       lastGiftDay: 0,
+      lastSummonDay: 0,
     };
     if (isHuman) {
       const used = new Set(this.humans().map((h) => h.color));
@@ -258,9 +267,9 @@ export class Game {
     // annuncio delle zone che si sigilleranno al tramonto
     this.closing = [];
     if (this.time === 'giorno' && this.day >= 2 && !this.finalCall) {
-      this.closing = this.closureOrder.filter((z) => !this.closed.has(z)).slice(0, 2);
+      this.closing = this.closureOrder.filter((z) => !this.closed.has(z)).slice(0, CLOSURES_PER_DAY);
     }
-    if (!this.finalCall && (this.aliveCount() <= 5 || this.day >= 6)) {
+    if (!this.finalCall && (this.aliveCount() <= FINAL_CALL_ALIVE || this.day >= FINAL_CALL_DAY)) {
       this.finalCall = true;
       this.closing = [];
     }
@@ -554,7 +563,18 @@ export class Game {
     // eventi dell'arena: natura impazzita o ibridi liberati dai Registi
     // eventi dell'arena: casuali, ma se entro il Giorno 2 non ne è capitato nessuno ne arriva uno di sicuro
     const forceHazard = this.hazards === 0 && this.day >= 2;
-    if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < (this.day === 1 ? 0.3 : 0.45))) this.hazard();
+    if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < (this.day === 1 ? HAZARD_CHANCE.first : HAZARD_CHANCE.later))) this.hazard();
+    // nel richiamo finale l'arena si stringe attorno al Monolite
+    if (this.finalCall && this.r() < HAZARD_CHANCE.final) this.hazard('centro');
+    // eventi scelti dai giocatori eliminati (nel richiamo finale colpiscono il Monolite, dove sono tutti)
+    if (!this.isBloodbath()) {
+      for (const s of this.summonQueue) {
+        const from = this.byId(s.from);
+        this.ev(N.line(rng, 'summon', from), { ids: [from.id], kind: 'hazard', important: true });
+        this.hazard(this.finalCall ? 'centro' : s.zone, s.key);
+      }
+      this.summonQueue = [];
+    }
 
     // incontri: nel bagno di sangue a caso, poi solo chi ha scelto qualcuno
     this.clashes = [];
@@ -664,22 +684,27 @@ export class Game {
     }
   }
 
-  hazard() {
+  // evento dell'arena: casuale, oppure con zona e tipo scelti da un giocatore eliminato
+  hazard(forcedZone = null, forcedKey = null) {
     const rng = this.rng;
     const occupied = [...new Set(this.alive().map((t) => t.zone))].filter((z) => z !== 'centro');
-    if (!occupied.length) return;
-    const zone = this.pickOne(occupied);
-    const key = this.pickOne(N.HAZARD_KEYS);
+    if (!forcedZone && !occupied.length) return;
+    const zone = forcedZone || this.pickOne(occupied);
+    const key = forcedKey || this.pickOne(N.HAZARD_KEYS);
     const zname = ZONE_BY_ID[zone].name;
     const ibrido = N.HAZARDS[key]?.kind === 'ibrido'; // gli ibridi colpiscono più duro
     this.hazards++;
     this.ev(N.hazardLine(rng, key, 'intro', null, { zona: zname }), { kind: 'hazard', important: true, zones: [zone] });
     this.pending.events[this.pending.events.length - 1].zones = [zone];
-    for (const t of this.alive().filter((x) => x.zone === zone)) {
-      const escape = 0.15 + t.stats.agilita * 0.09 + t.stats.ingegno * 0.04 + (this.pending.hiders.has(t.id) ? t.stats.furtivita * 0.03 : 0);
+    const caught = this.alive().filter((x) => x.zone === zone);
+    if (!caught.length) this.ev(N.line(rng, 'hazardEmpty', null, null, { zona: zname }), { kind: 'hazard', zones: [zone] });
+    for (const t of caught) {
+      const escape = 0.1 + t.stats.agilita * 0.08 + t.stats.ingegno * 0.03 + (this.pending.hiders.has(t.id) ? t.stats.furtivita * 0.03 : 0);
+      // chi non scappa può morire sul colpo (gli ibridi sono più letali), altrimenti subisce ferite gravi
+      const lethal = ibrido ? 0.4 : 0.3;
       if (this.r() < escape) {
         this.ev(N.hazardLine(rng, key, 'escape', t), { ids: [t.id], kind: 'hazard', important: t.isHuman });
-      } else if (this.hurt(t, (ibrido ? 35 : 25) + this.r() * 25)) {
+      } else if (this.r() < lethal || this.hurt(t, (ibrido ? 35 : 25) + this.r() * 25)) {
         this.kill(t, key);
         this.ev(N.hazardLine(rng, key, 'death', t), { ids: [t.id], deaths: [t.id], kind: 'death', important: true, cause: { type: 'evento', hazard: key } });
       } else {
@@ -813,6 +838,16 @@ export class Game {
       }
     }
 
+    // ultima notte: il Monolite pretende un solo vincitore, si combatte finché ne resta uno
+    if (this.day >= LAST_DAY && this.time === 'notte' && this.aliveCount() > 1) {
+      this.ev(N.line(rng, 'lastNight'), { kind: 'hazard', important: true, zones: ['centro'] });
+      let guard = 0;
+      while (this.aliveCount() > 1 && guard++ < 300) {
+        const [a, b] = this.shuffle(this.alive()).sort((x, y) => x.hp - y.hp).slice(0, 2);
+        this.fight(a, b, {});
+      }
+    }
+
     // l'uccisione più brutale della fase, raccontata per intero
     const brutalest = P.events.filter((e) => e.brutal && e.cause?.killer).sort((x, y) => y.brutal - x.brutal)[0];
     if (brutalest) {
@@ -916,7 +951,7 @@ export class Game {
     if (this.hurt(l, dmg)) {
       this.kill(l, 'scontro', w);
       const brutal = Math.round(dmg - hpBefore + diff * 5);
-      this.ev(N.line(rng, 'fightKill', w, l, { conArma }), { ids: [w.id, l.id], deaths: [l.id], kind: 'death', important: true, cause: { type: 'arma', weapon: weapon ? weapon.id : 'mani', killer: w.id }, brutal });
+      this.ev(N.killLine(rng, weapon ? weapon.id : 'mani', w, l, conArma), { ids: [w.id, l.id], deaths: [l.id], kind: 'death', important: true, cause: { type: 'arma', weapon: weapon ? weapon.id : 'mani', killer: w.id }, brutal });
       // bottino dal caduto
       const lw = weaponOf(l);
       if (lw && this.giveItem(w, lw.id)) {
@@ -1058,6 +1093,18 @@ export class Game {
     return true;
   }
 
+  // un giocatore eliminato scatena un evento dell'arena: una volta al giorno, in una zona aperta a scelta
+  summon(fromId, zone, key) {
+    const from = this.byId(fromId);
+    if (!from || from.alive || !from.isHuman || this.hiddenDeath(from)) return false;
+    if (this.phase === 'ended' || this.phase === 'lobby' || from.lastSummonDay >= this.day) return false;
+    if (!N.HAZARDS[key] || !ZONE_BY_ID[zone] || this.closed.has(zone)) return false;
+    from.lastSummonDay = this.day;
+    this.summonQueue.push({ from: fromId, zone, key });
+    this.touch();
+    return true;
+  }
+
   // ---------- viste ----------
   publicTribute(t) {
     const w = weaponOf(t);
@@ -1158,6 +1205,9 @@ export class Game {
       report: (this.reports.get(id) || []).filter((r) => r.i <= seen).map((r) => this.resolveNames(r.text)),
       sponsor: !t.alive && !hidden && this.phase !== 'ended'
         ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${fullName(x)}`, sector: x.sector, hp: this.shown(x, 'hp'), color: x.color })) }
+        : null,
+      summon: !t.alive && !hidden && this.phase !== 'ended'
+        ? { canSummon: t.lastSummonDay < this.day, events: N.HAZARD_KEYS.map((k) => ({ key: k, title: N.HAZARDS[k].title, kind: N.HAZARDS[k].kind })) }
         : null,
       winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${fullName(w)}`, sector: w.sector }; })() : null,
       placement: !t.alive && !hidden && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,

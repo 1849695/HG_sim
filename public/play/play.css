@@ -14,6 +14,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; }
+html { background: var(--bg); }
 body { background: radial-gradient(120% 60% at 50% 0%, #161b25, var(--bg) 70%) fixed; color: var(--ink); font-family: var(--sans); font-size: 16px; }
 button, input { font: inherit; color: inherit; }
 main { max-width: 520px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
@@ -197,3 +198,8 @@ input:focus { outline: none; border-color: var(--gold); }
 .cbtn.small span { font-size: 1.1rem; }
 #s-clash[data-mode="attacked"] .clash-eyebrow { color: #ff6a52; }
 #s-clash[data-mode="proposal"] .clash-eyebrow { color: #7fd88a; }
+
+/* vendetta dei caduti */
+#d-summon { margin-bottom: 14px; }
+#d-summon .sm-h { margin: 6px 0 0; font-size: .8rem; }
+#d-summon .btn { margin-top: 6px; }

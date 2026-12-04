@@ -11,6 +11,9 @@ let pendingAction = null; // azione con destinazione da scegliere (bagno di sang
 let pickZone = null; // zona toccata sulla mappa nel turno di spostamento
 let pickPerson = null; // persona scelta nel turno di azione
 let sponsorTarget = null;
+let summonZone = null; // evento dei caduti: zona e tipo scelti
+let summonKey = null;
+let summonOpen = []; // zone che si possono colpire adesso
 let lastPhaseKey = '';
 
 function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
@@ -285,6 +288,7 @@ function renderDead() {
   const v = view;
   show('s-dead');
   $('#d-place').innerHTML = `${v.killedBy ? `Per mano di <b>${esc(v.killedBy)}</b>.<br>` : ''}${v.placement ? `Posizione finale: ${v.placement}ª su 24.` : ''}`;
+  renderSummon(v);
   const sp = v.sponsor;
   if (!sp) { $('#d-sponsor').innerHTML = ''; return; }
   if (!sp.canGift) {
@@ -297,6 +301,42 @@ function renderDead() {
       <span>${esc(t.name)}</span><span class="hp">S${t.sector} · ${t.hp}♥</span></div>`).join('')}</div>
     ${sponsorTarget ? `<div class="gifts"><button class="gift" data-gift="kit">Kit medico</button><button class="gift" data-gift="razioni">Razioni</button><button class="gift" data-gift="arma">Arma</button></div>` : ''}`;
 }
+// i caduti scatenano un evento dell'arena: una volta al giorno, zona e tipo a scelta
+const HAZARD_ICON = { nebbia: '🌫', frana: '🪨', tempesta: '⚡', incendio: '🔥', piena: '🌊', gelo: '❄', branco: '🐺', vespe: '🐝', corvi: '🐦‍⬛', serpi: '🐍' };
+function renderSummon(v) {
+  const box = $('#d-summon');
+  const sm = v.summon;
+  if (!sm || !info) { box.innerHTML = ''; box.hidden = true; return; }
+  box.hidden = false;
+  if (!sm.canSummon) {
+    box.innerHTML = '<h2>Vendetta dei caduti</h2><p class="muted">Hai già scatenato l\'arena oggi. Domani potrai colpire ancora.</p>';
+    return;
+  }
+  const closed = v.map?.closed || [];
+  const open = info.zones.filter((z) => z.id !== 'centro' && !closed.includes(z.id));
+  summonOpen = open.map((z) => z.id);
+  if (summonZone && !summonOpen.includes(summonZone)) summonZone = null;
+  const zone = open.find((z) => z.id === summonZone);
+  const ev = sm.events.find((e) => e.key === summonKey);
+  const chips = (kind) => sm.events.filter((e) => e.kind === kind).map((e) => `<button class="chip ${e.key === summonKey ? 'sel' : ''}" data-hz="${e.key}">${HAZARD_ICON[e.key] || '✦'} ${esc(e.title)}</button>`).join('');
+  box.innerHTML = `<h2>Vendetta dei caduti</h2><p class="muted small">Una volta al giorno scegli una zona e scateni l'arena su chi si trova lì. Può ferire o uccidere.</p>
+    <div class="map-box">${miniMap(info.zones, { closed, closing: v.map?.closing || [], selectable: open.map((z) => z.id), selected: summonZone })}</div>
+    <div class="zone-chips">${open.map((z) => `<button class="chip ${z.id === summonZone ? 'sel' : ''}" data-zone="${z.id}">${esc(z.name)}</button>`).join('')}</div>
+    <h3 class="sm-h">La natura</h3><div class="zone-chips">${chips('natura')}</div>
+    <h3 class="sm-h">Gli ibridi</h3><div class="zone-chips">${chips('ibrido')}</div>
+    ${zone && ev ? `<button class="btn gold" id="summon-go">Scatena ${esc(ev.title.toLowerCase())} su ${esc(zone.name)}</button>` : `<p class="muted small center-text">${zone ? 'Ora scegli cosa scatenare.' : 'Tocca una zona sulla mappa.'}</p>`}`;
+}
+$('#d-summon').addEventListener('click', async (e) => {
+  const z = e.target.closest('[data-zone]');
+  const h = e.target.closest('[data-hz]');
+  if (z && summonOpen.includes(z.dataset.zone)) { summonZone = z.dataset.zone; renderDead(); return; }
+  if (h) { summonKey = h.dataset.hz; renderDead(); return; }
+  if (e.target.closest('#summon-go') && summonZone && summonKey) {
+    const r = await send('player:summon', { zone: summonZone, key: summonKey });
+    if (r.ok) { toast('Fatto: l\'arena colpirà nel prossimo racconto.'); summonZone = null; summonKey = null; }
+  }
+});
+
 $('#d-sponsor').addEventListener('click', async (e) => {
   const s = e.target.closest('[data-sp]');
   const g = e.target.closest('[data-gift]');

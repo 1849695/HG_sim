@@ -62,7 +62,7 @@ Ogni evento della cronaca è `{ text, ids, kind, deaths, moves, important, zones
 
 ## Bilanciamento
 
-Dopo ogni modifica alle regole lancia `npm run simulate -- 300`. Obiettivi attuali: nessuna partita bloccata, durata media 6-8 giorni, 3-8 morti nel bagno di sangue.
+Dopo ogni modifica alle regole lancia `npm run simulate -- 300`. Obiettivi attuali: nessuna partita bloccata, nessuna partita oltre il Giorno 5 (media 4-5 giorni), 3-8 morti nel bagno di sangue. I valori sono le costanti in cima a `server/game.js` (`CLOSURES_PER_DAY`, `FINAL_CALL_ALIVE`, `FINAL_CALL_DAY`, `HAZARD_CHANCE`, `LAST_DAY`).
 
 ## Idee per i prossimi passi
 

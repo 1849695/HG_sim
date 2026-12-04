@@ -217,6 +217,9 @@ io.on('connection', (socket) => {
   socket.on('player:clash', asPlayer((id, c) => {
     if (!game.submitClash(id, c)) throw new Error('Scelta non valida.');
   }));
+  socket.on('player:summon', asPlayer((id, { zone, key }) => {
+    if (!game.summon(id, zone, key)) throw new Error('Evento non possibile ora.');
+  }));
   socket.on('player:sponsor', asPlayer((id, { to, gift }) => {
     if (!game.sponsor(id, to, gift)) throw new Error('Regalo non possibile ora.');
   }));

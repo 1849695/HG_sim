@@ -67,11 +67,12 @@ Combattimento: Forza×2 + Agilità + arma + salute/25 + alleati vicini + dado. L
 
 ### Ritmo e fine
 
-- Dal Giorno 2, ogni giorno **2 zone vengono sigillate al tramonto** (prima l'anello esterno). Sono annunciate durante la fase decisionale, così i giocatori possono allontanarsi. Chi resta dentro subisce il gas e viene spinto fuori.
-- **Eventi dell'arena** (30% il Giorno 1, 45% poi, e almeno uno garantito entro il Giorno 2; gli ibridi feriscono più delle calamità naturali): naturali (nebbia acida, frana, tempesta di fulmini, incendio, piena, gelo) o **ibridi**, creature originali dell'arena (Lupi di Cenere, Sciame di Rame, Corvi Falce, Serpi di Nebbia).
+- Dal Giorno 2, ogni giorno **3 zone vengono sigillate al tramonto** (prima l'anello esterno). Sono annunciate durante la fase decisionale, così i giocatori possono allontanarsi. Chi resta dentro subisce il gas e viene spinto fuori.
+- **Eventi dell'arena** (35% il Giorno 1, 55% poi, e almeno uno garantito entro il Giorno 2). Chi non riesce a scappare può morire sul colpo (30% per la natura, 40% per gli ibridi) o resta ferito gravemente. Tipi: naturali (nebbia acida, frana, tempesta di fulmini, incendio, piena, gelo) o **ibridi**, creature originali dell'arena (Lupi di Cenere, Sciame di Rame, Corvi Falce, Serpi di Nebbia).
 - **Uccisione più brutale**: in ogni fase l'uccisione più schiacciante riceve una descrizione dedicata, cruda ma non splatter.
-- **Richiamo finale**: quando restano 5 tributi o al Giorno 6, tutti vengono portati al Monolite, le alleanze si spezzano e gli scontri diventano quasi certi.
-- Vince l'ultimo in vita. Una partita dura in media **7 giorni (14 fasi)**: con turni da 2 minuti, circa 45-60 minuti.
+- **Richiamo finale**: quando restano 6 tributi o al più tardi all'alba del Giorno 4, tutti vengono portati al Monolite, le alleanze si spezzano e gli scontri diventano quasi certi. In ogni fase del richiamo l'arena può colpire il Monolite con un evento.
+- **Ultima notte**: se alla notte del Giorno 5 resta più di un tributo, si combatte finché ne resta uno solo.
+- Vince l'ultimo in vita. Una partita dura **al massimo 5 giorni (10 fasi)**: con turni da 2 minuti, circa 35-45 minuti.
 
 ## 6. Volti dei giocatori
 
@@ -82,9 +83,12 @@ Ogni giocatore vero può dare un volto al proprio tributo dalla schermata delle 
 
 L'immagine viene ritagliata quadrata sul telefono (320×320, JPEG) e tenuta in memoria dal server. Il volto compare sulla pedina della mappa, accanto al nome in ogni frase della cronaca, in grande nella carta dell'evento corrente, nel resoconto, nel memoriale, nell'elenco dei tributi e sulla schermata del vincitore. Le foto non vengono salvate su disco: alla chiusura del server spariscono.
 
-## 7. Eliminati come sponsor
+## 7. Eliminati: vendetta e sponsor
 
-Un giocatore vero eliminato resta coinvolto: **una volta al giorno** può mandare un regalo (kit medico, razioni, arma) a un tributo vivo. Arriva all'inizio del turno successivo con un drone e compare nella cronaca.
+Un giocatore vero eliminato resta coinvolto, ogni giorno, in due modi:
+
+- **Vendetta dei caduti**: una volta al giorno sceglie sul telefono una zona aperta e un evento (naturale o ibrido) da scatenare. L'evento arriva nel turno successivo e la cronaca dice chi l'ha voluto; può ferire o uccidere chi si trova lì. Nel richiamo finale colpisce il Monolite.
+- **Sponsor**: una volta al giorno manda un regalo (kit medico, razioni, arma) a un tributo vivo. Arriva all'inizio del turno successivo con un drone e compare nella cronaca.
 
 ## 8. Schermo principale (estetica)
 
