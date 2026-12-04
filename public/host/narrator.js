@@ -4,6 +4,8 @@
 // con le voci italiane installate nel sistema (su Mac "Alice", "Federica", "Luca"; in Chrome "Google italiano").
 
 // voci preferite, dalla migliore: le versioni "Premium"/"Enhanced" del Mac suonano molto più naturali
+import { fullName } from '/shared/common.js';
+
 const PREFERRED = [/premium/i, /enhanced|migliorat/i, /google/i, /federica/i, /alice/i, /luca/i, /paola/i, /elsa|isabella|diego|cosimo/i];
 
 export class Narrator {
@@ -163,7 +165,7 @@ export class Narrator {
 // trasforma un testo con [[id]] in parole da leggere ad alta voce
 export function spoken(text, byId) {
   return text
-    .replace(/\[\[(\w+)\]\]/g, (_, id) => { const t = byId(id); return t ? `${t.name} ${t.surname}` : ''; })
+    .replace(/\[\[(\w+)\]\]/g, (_, id) => { const t = byId(id); return t ? `${fullName(t)}` : ''; })
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -176,7 +178,7 @@ function list(names) {
 
 // riassunto brevissimo della fase, da leggere all'apertura del resoconto (2-4 frasi)
 export function phaseRecap(n, byId, aliveAfter) {
-  const name = (id) => { const t = byId(id); return t ? `${t.name} ${t.surname}` : ''; };
+  const name = (id) => { const t = byId(id); return t ? `${fullName(t)}` : ''; };
   const phase = `${n.time === 'giorno' ? 'del Giorno' : 'della Notte'} ${n.day}`;
   const winner = n.events.find((e) => e.kind === 'winner');
   if (winner) {

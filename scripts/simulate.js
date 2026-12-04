@@ -28,7 +28,7 @@ for (let r = 0; r < runs; r++) {
   stats.phases.push(guard);
   const w = g.byId(g.winnerId);
   stats.winners[w.name] = (stats.winners[w.name] || 0) + 1;
-  if (runs === 1) console.log(`\nVincitore: ${w.name} ${w.surname} (giorno ${g.day}, ${w.kills} uccisioni)`, w.stats);
+  if (runs === 1) console.log(`\nVincitore: ${[w.name, w.surname].filter(Boolean).join(" ")} (giorno ${g.day}, ${w.kills} uccisioni)`, w.stats);
   else stats.days = (stats.days || []).concat(g.day);
 }
 if (runs > 1) {

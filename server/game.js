@@ -10,6 +10,9 @@ import {
 import { chooseAction, chooseMove, chooseClash, weaponOf } from './bot.js';
 import * as N from './narrative.js';
 
+// nome mostrato: il nickname dei giocatori, nome e cognome dei tributi automatici
+const fullName = (t) => [t.name, t.surname].filter(Boolean).join(' ');
+
 export const DEFAULT_SETTINGS = {
   actionSeconds: 120,
   clashSeconds: 30,
@@ -79,7 +82,7 @@ export class Game {
   touch() { this.version++; }
 
   // ---------- lobby ----------
-  usedNames() { return new Set(this.tributes.map((t) => `${t.name} ${t.surname}`)); }
+  usedNames() { return new Set(this.tributes.map((t) => `${fullName(t)}`)); }
 
   randomName() {
     const used = this.usedNames();
@@ -114,7 +117,7 @@ export class Game {
       id: crypto.randomUUID().slice(0, 8),
       token: isHuman ? crypto.randomUUID() : null,
       name: String(name).trim().slice(0, 20),
-      surname: String(surname).trim().slice(0, 24),
+      surname: String(surname || '').trim().slice(0, 24),
       isHuman,
       color: null,
       sector: this.freeSector(),
@@ -140,9 +143,11 @@ export class Game {
     return t;
   }
 
-  addHuman({ name, surname }) {
+  addHuman({ name }) {
     if (this.phase !== 'lobby') throw new Error('La partita è già iniziata.');
-    if (!name || !surname) throw new Error('Inserisci nome e cognome.');
+    name = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!name) throw new Error('Scegli un nickname.');
+    if (this.humans().some((h) => h.name.toLowerCase() === name.toLowerCase())) throw new Error('Questo nickname è già preso.');
     if (this.humans().length >= MAX_HUMANS) throw new Error(`Massimo ${MAX_HUMANS} giocatori.`);
     if (this.tributes.length >= TOTAL_TRIBUTES) {
       // fa posto togliendo un tributo automatico
@@ -150,7 +155,7 @@ export class Game {
       if (!bot) throw new Error('Arena piena.');
       this.removeTribute(bot.id);
     }
-    const t = this.makeTribute({ name, surname, isHuman: true });
+    const t = this.makeTribute({ name, surname: '', isHuman: true });
     this.tributes.push(t);
     this.touch();
     return t;
@@ -276,7 +281,7 @@ export class Game {
   peopleNear(t) {
     return this.alive().filter((o) => o.id !== t.id && o.zone === t.zone).map((o) => ({
       id: o.id,
-      name: `${o.name} ${o.surname}`,
+      name: `${fullName(o)}`,
       sector: o.sector,
       isHuman: o.isHuman,
       color: o.color,
@@ -476,6 +481,8 @@ export class Game {
     if (!this.pending) this.startPending();
     const P = this.pending;
     const alive = this.alive();
+    // salute, energia e uccisioni come erano prima della risoluzione: restano visibili finché il narratore non racconta
+    this.before = new Map(this.tributes.map((t) => [t.id, { hp: t.hp, energy: t.energy, kills: t.kills }]));
 
     // azioni iniziali
     const order = this.shuffle(alive);
@@ -993,6 +1000,14 @@ export class Game {
     this.touch();
   }
 
+  // durante scontri e racconto si mostrano i valori di prima della risoluzione,
+  // così una barra della vita a zero non anticipa una morte; chi è già stato annunciato mostra i valori veri
+  shown(t, key) {
+    const b = this.before?.get(t.id);
+    if (!b || (this.phase !== 'clash' && this.phase !== 'narration') || this.revealed.has(t.id)) return t[key];
+    return b[key];
+  }
+
   // morte avvenuta ma non ancora raccontata: per tutti è ancora in vita
   hiddenDeath(t) {
     return !t.alive && !this.revealed.has(t.id) && (this.phase === 'clash' || this.phase === 'narration');
@@ -1050,11 +1065,11 @@ export class Game {
       color: t.color,
       stats: t.stats,
       ready: t.ready,
-      hp: t.hp,
-      energy: t.energy,
+      hp: this.shown(t, 'hp'),
+      energy: this.shown(t, 'energy'),
       zone: t.zone,
       alive: t.alive || this.hiddenDeath(t),
-      kills: t.kills,
+      kills: this.shown(t, 'kills'),
       allies: t.allies,
       weapon: w ? w.label : null,
       items: t.items.map((i) => WEAPON_BY_ID[i]?.label || SUPPLIES[i]?.label || i),
@@ -1099,7 +1114,7 @@ export class Game {
         mode: clash.mode,
         attacker: clash.a !== id,
         options: this.clashOptions(clash),
-        opponent: { avatar: this.publicTribute(opp).avatar, name: opp.name, surname: opp.surname, sector: opp.sector, isHuman: opp.isHuman, color: opp.color, weapon: weaponOf(opp)?.label || null, hp: opp.hp },
+        opponent: { avatar: this.publicTribute(opp).avatar, name: opp.name, surname: opp.surname, sector: opp.sector, isHuman: opp.isHuman, color: opp.color, weapon: weaponOf(opp)?.label || null, hp: this.shown(opp, 'hp') },
         chosen: clash.choices[id] || null,
       };
     }
@@ -1109,7 +1124,7 @@ export class Game {
     const choiceView = this.phase === 'action' && choice ? {
       action: choice.action,
       label: ACTION_LABELS[choice.action]?.label,
-      target: choice.target ? (ZONE_BY_ID[choice.target]?.name || (() => { const x = this.byId(choice.target); return x ? `${x.name} ${x.surname}` : null; })()) : null,
+      target: choice.target ? (ZONE_BY_ID[choice.target]?.name || (() => { const x = this.byId(choice.target); return x ? `${fullName(x)}` : null; })()) : null,
     } : null;
     return {
       phase: this.phase,
@@ -1126,7 +1141,7 @@ export class Game {
         alive: t.alive || hidden,
         zoneName: ZONE_BY_ID[t.zone].name,
         zoneClosing: this.closing.includes(t.zone),
-        allyNames: t.allies.map((a) => { const x = this.byId(a); return `${x.name} ${x.surname}`; }),
+        allyNames: t.allies.map((a) => { const x = this.byId(a); return `${fullName(x)}`; }),
       },
       options: this.phase === 'action' && !this.choices.has(id) ? this.optionsFor(t) : [],
       chosen: choiceView,
@@ -1137,9 +1152,9 @@ export class Game {
       waitingClash: this.phase === 'clash' && !clash,
       report: (this.reports.get(id) || []).filter((r) => r.i <= seen).map((r) => this.resolveNames(r.text)),
       sponsor: !t.alive && !hidden && this.phase !== 'ended'
-        ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${x.name} ${x.surname}`, sector: x.sector, hp: x.hp, color: x.color })) }
+        ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${fullName(x)}`, sector: x.sector, hp: this.shown(x, 'hp'), color: x.color })) }
         : null,
-      winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${w.name} ${w.surname}`, sector: w.sector }; })() : null,
+      winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${fullName(w)}`, sector: w.sector }; })() : null,
       placement: !t.alive && !hidden && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,
       killedBy: !t.alive && !hidden ? this.killerOf(t) : null,
     };
@@ -1147,13 +1162,13 @@ export class Game {
 
   killerOf(t) {
     const k = t.killedBy && this.byId(t.killedBy);
-    return k ? `${k.name} ${k.surname}` : null;
+    return k ? `${fullName(k)}` : null;
   }
 
   resolveNames(s) {
     return s.replace(/\[\[(\w+)\]\]/g, (_, id) => {
       const t = this.byId(id);
-      return t ? `${t.name} ${t.surname}` : '???';
+      return t ? `${fullName(t)}` : '???';
     });
   }
 }

@@ -54,7 +54,7 @@ docs/DESIGN.md
 - `endAction()` completa le scelte mancanti con `chooseAction` e chiama `resolveFirstHalf()`.
 - `resolveFirstHalf()` applica bottino, zone sigillate, ricerca, riposo, eventi casuali (naturali o ibridi), e crea gli incontri mirati (`targetedEncounters`). Se il bersaglio è un giocatore vero si passa a `clash` (modi `attacked`, `proposal`, `free`).
 - `resolveSecondHalf()` risolve gli scontri, la fame, le cure, l'uccisione più brutale, il memoriale e chiama `startNarration()`.
-- Le morti restano nascoste ai telefoni finché lo schermo principale non invia `host:narration-progress {index}` arrivato a quell'evento; poi `host:narration-done` a fine racconto (c'è un timeout di sicurezza).
+- Le morti restano nascoste (anche salute, energia e uccisioni mostrano i valori di prima, vedi `shown()`) finché lo schermo principale non invia `host:narration-progress {index}` arrivato a quell'evento; poi `host:narration-done` a fine racconto (c'è un timeout di sicurezza).
 - Alla fine del racconto lo schermo mostra la kill cam (`public/host/killcam.js`, animazioni SVG/CSS originali per causa di morte) e poi il resoconto. Sulla mappa i tributi si vedono solo durante il racconto; restano fissi solo i segni dei caduti.
 - `tick()` è chiamato dal server ogni 400 ms e fa scadere i timer.
 

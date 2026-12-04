@@ -1,5 +1,5 @@
 // Telefono del giocatore: ingresso, doti, scelte segrete, scontri, sponsor.
-import { esc, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
+import { esc, fullName, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
 import { miniMap } from './minimap.js';
 
 const socket = io();
@@ -55,7 +55,7 @@ socket.on('disconnect', () => show('s-loading'));
 $('#join-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
-  const r = await send('player:join', { name: f.name.value.trim(), surname: f.surname.value.trim() });
+  const r = await send('player:join', { name: f.name.value.trim() });
   if (r.ok) setToken(r.token);
 });
 
@@ -97,7 +97,7 @@ function renderStats() {
     fp.style.backgroundImage = v.me.avatar ? `url('${v.me.avatar}')` : '';
     fp.textContent = v.me.avatar ? '' : v.me.name[0];
   }
-  $('#stats-head').innerHTML = `${avatarDiv(v.me)}<div><div class="me-name">${esc(v.me.name)} ${esc(v.me.surname)}</div>
+  $('#stats-head').innerHTML = `${avatarDiv(v.me)}<div><div class="me-name">${esc(fullName(v.me))}</div>
     <div class="muted small">Settore ${v.me.sector ?? '?'} · ${esc(info?.sectors.find((s) => s.id === v.me.sector)?.name || '')}</div></div>`;
   $('#s-stats').classList.toggle('ready', v.me.ready);
   drawStats();
@@ -137,7 +137,7 @@ function statusCard(v) {
   me.allyNames.forEach((n) => tags.push(`<span class="tag ally">🤝 ${esc(n)}</span>`));
   if (me.zoneClosing) tags.push('<span class="tag warn">La tua zona si sigilla al tramonto!</span>');
   if (me.kills) tags.push(`<span class="tag">${me.kills} eliminazioni</span>`);
-  return `<div class="status-top">${avatarDiv(me)}<div><b>${esc(me.name)} ${esc(me.surname)}</b>
+  return `<div class="status-top">${avatarDiv(me)}<div><b>${esc(fullName(me))}</b>
       <div class="muted small">Settore ${me.sector}</div></div></div>
     <div class="bars"><span>Salute</span><div class="bar hp"><i style="width:${me.hp}%;background-position:${100 - me.hp}% 0"></i></div><span>${me.hp}</span>
       <span>Energia</span><div class="bar en"><i style="width:${me.energy}%"></i></div><span>${me.energy}</span></div>
@@ -270,7 +270,7 @@ function renderClash() {
   const desc = [`Settore ${o.sector}`, o.weapon ? `impugna: ${o.weapon}` : 'sembra disarmato', o.hp < 50 ? 'ha delle ferite' : 'sembra in forze'];
   $('.clash-eyebrow').textContent = T.eyebrow;
   $('#s-clash').dataset.mode = c.mode;
-  $('#c-opp').innerHTML = `${o.avatar ? `<div class="opp-face" style="background-image:url('${esc(o.avatar)}')"></div>` : ''}<div class="oname" style="${o.isHuman ? `color:${o.color}` : ''}">${esc(o.name)} ${esc(o.surname)}</div><div class="odesc">${desc.join(' · ')}</div>`;
+  $('#c-opp').innerHTML = `${o.avatar ? `<div class="opp-face" style="background-image:url('${esc(o.avatar)}')"></div>` : ''}<div class="oname" style="${o.isHuman ? `color:${o.color}` : ''}">${esc(fullName(o))}</div><div class="odesc">${desc.join(' · ')}</div>`;
   $('#c-buttons').innerHTML = (c.options || Object.keys(T.buttons)).map((k) => `<button class="cbtn ${CLASH_CLS[k]}" data-c="${k}"><span>${T.buttons[k][0]}</span><small>${T.buttons[k][1]}</small></button>`).join('');
   $('#s-clash').classList.toggle('picked', !!c.chosen);
   $('#c-wait').innerHTML = c.chosen ? `<div class="muted small caps">Hai scelto</div><div class="big">${T.buttons[c.chosen]?.[0] || c.chosen}</div><p>Il destino si deciderà sullo schermo grande.</p>` : '';

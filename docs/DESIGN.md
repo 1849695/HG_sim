@@ -15,7 +15,7 @@ Un gruppo di amici nella stessa stanza: il computer collegato alla TV mostra l'a
 | Dispositivo | Pagina | Cosa fa |
 |---|---|---|
 | Computer "main" (meglio se collegato alla TV) | `/host/` | Crea la partita, mostra QR, mappa, cronaca, memoriale, classifica |
-| Telefono di ogni giocatore | `/play/` | Nome e cognome, doti, scelte segrete, scontri, sponsor da eliminato |
+| Telefono di ogni giocatore | `/play/` | Nickname, doti, scelte segrete, scontri, sponsor da eliminato |
 
 Tutti sulla **stessa rete Wi-Fi**. Il server gira sul computer main (`npm start`), non serve internet.
 

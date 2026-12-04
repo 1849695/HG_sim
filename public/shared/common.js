@@ -11,8 +11,13 @@ export function renderNames(text, byId) {
     if (!t) return '???';
     const style = t.isHuman ? ` style="--c:${t.color}"` : '';
     const img = t.avatar ? `<img class="tav" src="${esc(t.avatar)}" alt="">` : '';
-    return `<span class="tname${t.isHuman ? ' human' : ''}"${style}>${img}${esc(t.name)} ${esc(t.surname)}</span>`;
+    return `<span class="tname${t.isHuman ? ' human' : ''}"${style}>${img}${esc(fullName(t))}</span>`;
   });
+}
+
+// nome mostrato: il nickname dei giocatori, nome e cognome dei tributi automatici
+export function fullName(t) {
+  return [t.name, t.surname].filter(Boolean).join(' ');
 }
 
 export function initials(t) {

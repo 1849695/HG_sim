@@ -59,7 +59,7 @@ Telefoni (stessa Wi-Fi): http://192.168.1.23:3000/play/
 ```
 
 1. Sul computer apri **http://localhost:3000** nel browser e mettilo a schermo intero (F11 / Ctrl+Cmd+F).
-2. I giocatori inquadrano il **QR** con la fotocamera del telefono, inseriscono nome e cognome, scelgono il proprio **volto** (selfie, foto dalla galleria o avatar illustrato) e distribuiscono i punti delle doti.
+2. I giocatori inquadrano il **QR** con la fotocamera del telefono, scelgono un nickname, scelgono il proprio **volto** (selfie, foto dalla galleria o avatar illustrato) e distribuiscono i punti delle doti.
 3. Dal computer puoi cambiare settore ai tributi, aggiungere tributi con nomi scelti da voi o riempire i posti liberi con tributi casuali.
 4. Scegli la durata dei turni e premi **Inizia i Giochi**.
 

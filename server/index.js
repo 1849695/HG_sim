@@ -190,8 +190,8 @@ io.on('connection', (socket) => {
     playerSockets.set(socket.id, t.id);
     return { found: true, token: t.token };
   }));
-  socket.on('player:join', safe(({ name, surname }) => {
-    const t = game.addHuman({ name, surname });
+  socket.on('player:join', safe(({ name }) => {
+    const t = game.addHuman({ name });
     playerSockets.set(socket.id, t.id);
     return { token: t.token };
   }));

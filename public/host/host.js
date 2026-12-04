@@ -1,5 +1,5 @@
 // Schermo principale: lobby, mappa, cronaca, memoriale e fine partita.
-import { esc, renderNames, initials, face, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
+import { esc, fullName, renderNames, initials, face, syncClock, secondsLeft, $, $$ } from '/shared/common.js';
 import { ArenaMap } from './map.js';
 import { Music } from './music.js';
 import { Narrator, spoken, phaseRecap } from './narrator.js';
@@ -151,7 +151,7 @@ function renderLobby() {
       const tag = t.isHuman ? (t.ready ? '<span class="tag ready">pronto</span>' : '<span class="tag">sceglie</span>') : '';
       return `<div class="slot ${t.isHuman ? 'human' : 'bot'}" style="${t.isHuman ? `--c:${t.color}` : ''}">
         ${face(t, 'dot')}
-        <span class="nm">${esc(t.name)} ${esc(t.surname)}</span>${tag}
+        <span class="nm">${esc(fullName(t))}</span>${tag}
         <select data-sector="${t.id}" title="Cambia settore">${opts}</select>
         <button class="x" data-remove="${t.id}" title="Rimuovi">×</button>
       </div>`;
@@ -285,7 +285,7 @@ function renderRoster(aliveSet, hideKills = false) {
     const alive = aliveSet.has(t.id);
     const hp = alive ? t.hp : 0;
     const hpc = hp > 60 ? '#8fd18a' : hp > 30 ? '#e6c25a' : '#e2533b';
-    return `<div class="rt ${t.isHuman ? 'human' : ''} ${alive ? '' : 'dead'}" style="--hp:${hp};--hpc:${hpc};${t.isHuman ? `--c:${t.color}` : ''}" title="${esc(t.name)} ${esc(t.surname)}">
+    return `<div class="rt ${t.isHuman ? 'human' : ''} ${alive ? '' : 'dead'}" style="--hp:${hp};--hpc:${hpc};${t.isHuman ? `--c:${t.color}` : ''}" title="${esc(fullName(t))}">
       <span class="sec">${t.sector}</span>${t.kills && !hideKills ? `<span class="kills">${t.kills}</span>` : ''}
       <div class="av">${face(t)}</div><div class="nm">${esc(t.name)}</div></div>`;
   }).join('');
@@ -471,14 +471,14 @@ async function showKillcam(n) {
     box.innerHTML = `<div class="kc-count">${i + 1} / ${deaths.length}</div>
       <div class="kc-card kc-${anim} ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">
         <div class="kc-stage">${face(t, 'kc-face')}${animLayer(anim)}<div class="kc-x"></div></div>
-        <div class="kc-name">${esc(t.name)} ${esc(t.surname)}</div>
+        <div class="kc-name">${esc(fullName(t))}</div>
         <div class="kc-sector">Settore ${t.sector} · ${esc(sec?.name || '')}</div>
-        <div class="kc-cause">${causeText(d.cause, killer ? esc(`${killer.name} ${killer.surname}`) : null)}</div>
+        <div class="kc-cause">${causeText(d.cause, killer ? esc(`${fullName(killer)}`) : null)}</div>
       </div>`;
     setTimeout(() => { if (box.classList.contains('show')) boom(); }, 1100);
     const t0 = performance.now();
     const interrupted = narrator.active
-      ? await speak(`${t.name} ${t.surname}, Settore ${t.sector}.`)
+      ? await speak(`${fullName(t)}, Settore ${t.sector}.`)
       : false;
     if (interrupted) continue;
     await sleep(Math.max(900, 4200 * SPEEDS[speedIdx][1] - (performance.now() - t0)));
@@ -496,7 +496,7 @@ async function showMemorial(e) {
     const t = byId(id);
     const sec = info.sectors.find((s) => s.id === t.sector);
     return `<div class="card ${t.isHuman ? 'human' : ''}" style="animation-delay:${0.6 + i * 0.7}s;${t.isHuman ? `--c:${t.color}` : ''}">
-      ${face(t, 'portrait')}<div class="name">${esc(t.name)} ${esc(t.surname)}</div>
+      ${face(t, 'portrait')}<div class="name">${esc(fullName(t))}</div>
       <div class="sector">Settore ${t.sector} · ${esc(sec?.name || '')}</div></div>`;
   }).join('');
   m.innerHTML = `<div class="lead">${e.ids.length} ${e.ids.length === 1 ? 'rintocco' : 'rintocchi'} nel cielo</div><h2>I Caduti</h2><div class="fallen">${cards}</div>`;
@@ -531,7 +531,7 @@ function showSummary(n) {
   const fallen = deaths.map((id) => {
     const t = byId(id);
     return `<div class="sum-fallen ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">${face(t, 'd')}
-      <span><b>${esc(t.name)} ${esc(t.surname)}</b><small>Settore ${t.sector}</small></span></div>`;
+      <span><b>${esc(fullName(t))}</b><small>Settore ${t.sector}</small></span></div>`;
   }).join('') || '<p class="sum-empty">Nessun caduto in questa fase.</p>';
   const al = allies.map((e) => `<div class="sum-line">${renderNames(e.text, byId)}</div>`).join('');
   const brutal = n.events.find((e) => e.kind === 'brutal');
@@ -621,10 +621,10 @@ function renderEnded() {
   if (!w) return;
   const sec = info.sectors.find((s) => s.id === w.sector);
   $('#winner').style.cssText = w.isHuman ? `--c:${w.color}` : '';
-  $('#winner').innerHTML = `${w.isHuman ? face(w, 'wface') : ''}<div class="crown">Vincitore dei Giochi</div><div class="wname">${esc(w.name)} ${esc(w.surname)}</div>
+  $('#winner').innerHTML = `${w.isHuman ? face(w, 'wface') : ''}<div class="crown">Vincitore dei Giochi</div><div class="wname">${esc(fullName(w))}</div>
     <div class="wsub">Settore ${w.sector} · ${esc(sec?.name || '')} · ${w.kills} ${w.kills === 1 ? 'eliminazione' : 'eliminazioni'}</div>`;
   const ranked = [...state.tributes].sort((a, b) => (b.alive ? 1e9 : b.deathOrder) - (a.alive ? 1e9 : a.deathOrder));
   $('#ranking').innerHTML = ranked.map((t, i) => `<div class="rank ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">
-    <b>${i + 1}</b><span class="n">${esc(t.name)} ${esc(t.surname)}</span><span class="k">${t.kills ? `${t.kills} ⚔` : ''}</span></div>`).join('');
+    <b>${i + 1}</b><span class="n">${esc(fullName(t))}</span><span class="k">${t.kills ? `${t.kills} ⚔` : ''}</span></div>`).join('');
 }
 $('#new-game').onclick = () => { player.id = null; send('host:new-game'); };
