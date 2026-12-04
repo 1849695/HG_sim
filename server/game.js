@@ -41,6 +41,7 @@ export class Game {
   reset() {
     this.phase = 'lobby'; // lobby | action | clash | narration | ended
     this.step = null; // durante 'action': 'move' (spostamento) poi 'act' (azione)
+    this.hazards = 0; // eventi dell'arena capitati in questa partita (almeno uno è garantito)
     this.revealed = new Set(); // morti già annunciati dal narratore (prima restano segreti)
     this.day = 1;
     this.time = 'giorno';
@@ -551,7 +552,9 @@ export class Game {
     }
 
     // eventi dell'arena: natura impazzita o ibridi liberati dai Registi
-    if (!this.isBloodbath() && !this.finalCall && this.r() < (this.day === 1 ? 0.3 : 0.45)) this.hazard();
+    // eventi dell'arena: casuali, ma se entro il Giorno 2 non ne è capitato nessuno ne arriva uno di sicuro
+    const forceHazard = this.hazards === 0 && this.day >= 2;
+    if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < (this.day === 1 ? 0.3 : 0.45))) this.hazard();
 
     // incontri: nel bagno di sangue a caso, poi solo chi ha scelto qualcuno
     this.clashes = [];
@@ -668,13 +671,15 @@ export class Game {
     const zone = this.pickOne(occupied);
     const key = this.pickOne(N.HAZARD_KEYS);
     const zname = ZONE_BY_ID[zone].name;
+    const ibrido = N.HAZARDS[key]?.kind === 'ibrido'; // gli ibridi colpiscono più duro
+    this.hazards++;
     this.ev(N.hazardLine(rng, key, 'intro', null, { zona: zname }), { kind: 'hazard', important: true, zones: [zone] });
     this.pending.events[this.pending.events.length - 1].zones = [zone];
     for (const t of this.alive().filter((x) => x.zone === zone)) {
       const escape = 0.15 + t.stats.agilita * 0.09 + t.stats.ingegno * 0.04 + (this.pending.hiders.has(t.id) ? t.stats.furtivita * 0.03 : 0);
       if (this.r() < escape) {
         this.ev(N.hazardLine(rng, key, 'escape', t), { ids: [t.id], kind: 'hazard', important: t.isHuman });
-      } else if (this.hurt(t, 25 + this.r() * 25)) {
+      } else if (this.hurt(t, (ibrido ? 35 : 25) + this.r() * 25)) {
         this.kill(t, key);
         this.ev(N.hazardLine(rng, key, 'death', t), { ids: [t.id], deaths: [t.id], kind: 'death', important: true, cause: { type: 'evento', hazard: key } });
       } else {

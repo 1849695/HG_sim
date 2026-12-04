@@ -166,7 +166,7 @@ const L = {
 };
 
 // eventi dell'arena: natura impazzita e ibridi (creature create dai Registi), tutti originali
-const HAZARDS = {
+export const HAZARDS = {
   nebbia: {
     title: 'Nebbia acida', kind: 'natura',
     intro: 'Una nebbia giallastra si alza da {zona}.',

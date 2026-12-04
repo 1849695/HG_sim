@@ -68,7 +68,7 @@ Combattimento: Forza×2 + Agilità + arma + salute/25 + alleati vicini + dado. L
 ### Ritmo e fine
 
 - Dal Giorno 2, ogni giorno **2 zone vengono sigillate al tramonto** (prima l'anello esterno). Sono annunciate durante la fase decisionale, così i giocatori possono allontanarsi. Chi resta dentro subisce il gas e viene spinto fuori.
-- **Eventi dell'arena** (30% il Giorno 1, 45% poi): naturali (nebbia acida, frana, tempesta di fulmini, incendio, piena, gelo) o **ibridi**, creature originali dell'arena (Lupi di Cenere, Sciame di Rame, Corvi Falce, Serpi di Nebbia).
+- **Eventi dell'arena** (30% il Giorno 1, 45% poi, e almeno uno garantito entro il Giorno 2; gli ibridi feriscono più delle calamità naturali): naturali (nebbia acida, frana, tempesta di fulmini, incendio, piena, gelo) o **ibridi**, creature originali dell'arena (Lupi di Cenere, Sciame di Rame, Corvi Falce, Serpi di Nebbia).
 - **Uccisione più brutale**: in ogni fase l'uccisione più schiacciante riceve una descrizione dedicata, cruda ma non splatter.
 - **Richiamo finale**: quando restano 5 tributi o al Giorno 6, tutti vengono portati al Monolite, le alleanze si spezzano e gli scontri diventano quasi certi.
 - Vince l'ultimo in vita. Una partita dura in media **7 giorni (14 fasi)**: con turni da 2 minuti, circa 45-60 minuti.
