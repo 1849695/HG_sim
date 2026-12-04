@@ -174,11 +174,26 @@ export class Game {
   addBot(data = {}) {
     if (this.phase !== 'lobby') throw new Error('La partita è già iniziata.');
     if (this.tributes.length >= TOTAL_TRIBUTES) throw new Error('Arena piena.');
-    const n = data.name && data.surname ? data : this.randomName();
+    // nome scelto dal computer (un nickname) oppure nome e cognome casuali
+    const name = String(data.name || '').trim().replace(/\s+/g, ' ');
+    const n = name ? { name, surname: '' } : this.randomName();
     const t = this.makeTribute({ ...n, isHuman: false });
+    if (name) t.custom = true; // inserito a mano: viene ricordato per la partita successiva
     this.tributes.push(t);
     this.touch();
     return t;
+  }
+
+  // tributi automatici con il nome inserito dal computer, con il loro settore
+  customNames() {
+    return this.tributes.filter((t) => t.custom && !t.isHuman).map((t) => ({ name: t.name, sector: t.sector }));
+  }
+
+  // toglie dalla lobby tutti i tributi automatici (i giocatori veri restano)
+  clearBots() {
+    if (this.phase !== 'lobby') throw new Error('La partita è già iniziata.');
+    this.tributes = this.tributes.filter((t) => t.isHuman);
+    this.touch();
   }
 
   fillBots() {

@@ -60,7 +60,7 @@ Telefoni (stessa Wi-Fi): http://192.168.1.23:3000/play/
 
 1. Sul computer apri **http://localhost:3000** nel browser e mettilo a schermo intero (F11 / Ctrl+Cmd+F).
 2. I giocatori inquadrano il **QR** con la fotocamera del telefono, scelgono un nickname, scelgono il proprio **volto** (selfie, foto dalla galleria o avatar illustrato) e distribuiscono i punti delle doti.
-3. Dal computer puoi cambiare settore ai tributi, aggiungere tributi con nomi scelti da voi o riempire i posti liberi con tributi casuali.
+3. Dal computer puoi cambiare settore ai tributi, aggiungere tributi con un nickname scelto da voi o riempire i posti liberi con tributi casuali. I nickname inseriti dal computer restano salvati per la partita successiva (anche se chiudi il gioco, nel file `nomi-salvati.json`); il pulsante **Svuota nomi** li cancella e toglie dalla lobby tutti i tributi automatici.
 4. Scegli la durata dei turni e premi **Inizia i Giochi**.
 
 La musica parte al primo clic sulla pagina (i browser non permettono l'audio automatico) e cambia da sola con la situazione: lobby, bagno di sangue, giorno, notte, scontri, memoriale, richiamo finale e vittoria. È composta in tempo reale con archi, corni, flauto, coro, arpeggi e tamburi, su melodie originali scritte per il gioco.

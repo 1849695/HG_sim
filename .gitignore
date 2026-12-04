@@ -5,3 +5,4 @@ node_modules/
 music/*
 !music/LEGGIMI.md
 voices/
+nomi-salvati.json

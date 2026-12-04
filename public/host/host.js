@@ -173,12 +173,12 @@ $('#add-bot').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
   const name = f.name.value.trim();
-  const surname = f.surname.value.trim();
-  send('host:add-bot', name && surname ? { name, surname } : {});
+  send('host:add-bot', name ? { name } : {});
   f.reset();
   f.name.focus();
 });
 $('#fill').onclick = () => send('host:fill');
+$('#clear-names').onclick = () => send('host:clear-names');
 $('#random-sectors').onclick = () => send('host:random-sectors');
 $('#action-seconds').onchange = (e) => send('host:settings', { actionSeconds: e.target.value });
 $('#clash-seconds').onchange = (e) => send('host:settings', { clashSeconds: e.target.value });

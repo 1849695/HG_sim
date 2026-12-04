@@ -99,6 +99,24 @@ const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 2e6 });
 
 const game = new Game();
+
+// nomi inseriti dal computer: restano da una partita all'altra (anche dopo un riavvio) finché non si svuota la lista
+const NAMES_FILE = path.join(ROOT, 'nomi-salvati.json');
+function saveNames() {
+  if (game.phase !== 'lobby') return;
+  try { fs.writeFileSync(NAMES_FILE, `${JSON.stringify(game.customNames(), null, 2)}\n`); } catch (e) { console.warn(`  Nomi non salvati (${e.message}).`); }
+}
+function restoreNames() {
+  let list = [];
+  try { list = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); } catch { return; }
+  for (const n of Array.isArray(list) ? list : []) {
+    try {
+      const t = game.addBot({ name: n.name });
+      if (n.sector) game.setSector(t.id, n.sector);
+    } catch { break; } // arena piena
+  }
+}
+restoreNames();
 const joinUrl = `http://${lanAddress()}:${PORT}/play/`;
 let qrDataUrl = '';
 QRCode.toDataURL(joinUrl, { margin: 1, width: 480, color: { dark: '#0b0e13', light: '#f3e7c9' } }).then((d) => { qrDataUrl = d; });
@@ -147,11 +165,12 @@ io.on('connection', (socket) => {
     if (!socket.rooms.has('host')) throw new Error('Solo lo schermo principale.');
     return fn(...a);
   });
-  socket.on('host:add-bot', hostOnly((d) => { game.addBot(d || {}); }));
+  socket.on('host:add-bot', hostOnly((d) => { game.addBot(d || {}); saveNames(); }));
+  socket.on('host:clear-names', hostOnly(() => { game.clearBots(); saveNames(); }));
   socket.on('host:fill', hostOnly(() => game.fillBots()));
-  socket.on('host:remove', hostOnly((id) => game.removeTribute(id)));
-  socket.on('host:sector', hostOnly(({ id, sector }) => game.setSector(id, sector)));
-  socket.on('host:random-sectors', hostOnly(() => game.randomizeSectors()));
+  socket.on('host:remove', hostOnly((id) => { game.removeTribute(id); saveNames(); }));
+  socket.on('host:sector', hostOnly(({ id, sector }) => { game.setSector(id, sector); saveNames(); }));
+  socket.on('host:random-sectors', hostOnly(() => { game.randomizeSectors(); saveNames(); }));
   socket.on('host:settings', hostOnly((s) => game.setSettings(s || {})));
   socket.on('host:start', hostOnly(() => game.start()));
   socket.on('host:skip', hostOnly(() => {
@@ -181,6 +200,7 @@ io.on('connection', (socket) => {
       if (av) { avatars.set(t.id, av); game.setAvatar(t.id); }
       for (const [sid, tid] of playerSockets) if (tid === oldIds.get(h.token)) playerSockets.set(sid, t.id);
     }
+    restoreNames(); // i nomi inseriti dal computer nella partita precedente
   }));
 
   // ---- telefoni ----
