@@ -151,7 +151,7 @@ const L = {
     '{A} colpisce {B}{conArma}, ma la preda scappa sanguinante.',
     '{A} apre una ferita sul fianco di {B}{conArma}. {B} scappa lasciando una scia di sangue.',
     '{B} para il primo colpo di {A}, ma non il secondo{conArma}. Riesce comunque a fuggire.',
-    '{A} colpisce {B}{conArma} al braccio: lo scontro finisce con {B} in fuga tra i rovi.',
+    '{A} colpisce {B} al braccio{conArma}: lo scontro finisce con {B} in fuga tra i rovi.',
     '{A} costringe {B} alla ritirata{conArma}. Le ferite di {B} faranno male per giorni.',
   ],
   fightDraw: [
@@ -164,7 +164,7 @@ const L = {
     '{A} punta {B}, ma {B} è più veloce e sparisce verso {zona}.',
     '{B} intuisce le intenzioni di {A} e si dilegua verso {zona}.',
     '{B} sente i passi di {A} e si lancia in un fosso: quando {A} arriva, non c\'è più nessuno.',
-    '{A} insegue {B} fino a {zona}, ma il terreno è troppo fitto. gli alberi inghiottono {B}.',
+    '{A} insegue {B} fino a {zona}, ma il terreno è troppo fitto e gli alberi inghiottono {B}.',
     '{B} getta a terra lo zaino per correre più leggero e sfugge a {A}.',
   ],
   fleeOkFinal: [
@@ -490,4 +490,47 @@ export function phaseIntro(rng, day, time, alive) {
     `La notte arriva in fretta. Per ${alive} tributi è il momento di nascondersi, o di cacciare.`,
   ];
   return pick(rng, time === 'giorno' ? dawn : dusk);
+}
+
+// frasi per gli eventi minori raggruppati: nomina i giocatori veri e pochi altri, poi conta il resto
+export function joinList(items) {
+  return items.length > 1 ? `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}` : items[0] || '';
+}
+function listNames(people) {
+  const ordered = [...people.filter((t) => t.isHuman), ...people.filter((t) => !t.isHuman)];
+  const keep = Math.max(3, people.filter((t) => t.isHuman).length);
+  if (ordered.length <= keep + 1) return joinList(ordered.map(T));
+  return `${ordered.slice(0, keep).map(T).join(', ')} e altri ${ordered.length - keep} tributi`;
+}
+const GROUP = {
+  move: ['{L} cambiano zona.', '{L} si rimettono in cammino verso nuove zone.', 'In movimento: {L}.'],
+  moveNight: ['Nel buio, {L} cambiano zona.', '{L} approfittano della notte per spostarsi.'],
+  fuga: ['{L} fuggono dal Monolite senza voltarsi.', '{L} scappano lontano dalla mischia.'],
+  hide: ['{L} restano al riparo e riposano.', '{L} si nascondono e recuperano le forze.'],
+  hideNight: ['{L} passano la notte nascosti al buio.', '{L} dormono a turni, con un occhio aperto.'],
+  forageFood: ['{L} trovano cibo e acqua.', 'La caccia va bene per {L}: stasera si mangia.'],
+  forageNothing: ['{L} cercano risorse, ma tornano a mani vuote.', 'Giornata avara per {L}: niente cibo, niente oggetti.'],
+  ration: ['{L} mangiano le razioni messe da parte.'],
+  monoliteLoot: ['{L} si gettano sulle casse del Monolite e ne escono armati.', 'Al Monolite è una corsa alle armi: {L} riescono ad arraffare qualcosa.'],
+  monoliteEmpty: ['{L} arrivano alle casse troppo tardi: restano a mani vuote.'],
+  margini: ['{L} restano ai margini, arraffano quello che possono e si disperdono.'],
+  forageItem: ['{L} trovano qualcosa di utile frugando nella zona.', 'La ricerca premia {L}: ognuno torna con un oggetto prezioso.'],
+  medkit: ['{L} si curano le ferite con i kit medici.'],
+  hungerHurt: ['La fame comincia a farsi sentire per {L}.', '{L} sono allo stremo per la fame.'],
+  sneakPast: ['Più di un incontro mancato per un soffio: {L} si sfiorano senza vedersi.'],
+};
+export function groupLine(rng, key, people, time) {
+  const k = time === 'notte' && GROUP[`${key}Night`] ? `${key}Night` : key;
+  return fill(draw(rng, `group-${k}`, GROUP[k] || ['{L}.']), { L: listNames(people) });
+}
+
+// quando restano pochi tributi il racconto si ferma per un momento di tensione
+const SUSPENSE = [
+  'Il cannone tace. Nell\'arena restano soltanto {n} tributi, e ognuno di loro sa che gli altri stanno ascoltando.',
+  'Restano {n} tributi. Le telecamere si stringono sui volti, il pubblico di Velaria trattiene il fiato.',
+  'Solo {n} cuori battono ancora nell\'arena. Da qui in avanti ogni passo può essere l\'ultimo.',
+];
+const NUM = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque'];
+export function suspenseLine(rng, n) {
+  return fill(pick(rng, SUSPENSE), { n: NUM[n] || n });
 }

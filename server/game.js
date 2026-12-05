@@ -15,6 +15,8 @@ const CLOSURES_PER_DAY = 3; // zone sigillate ogni giorno dal Giorno 2
 const FINAL_CALL_ALIVE = 6; // richiamo finale quando restano così pochi tributi…
 const FINAL_CALL_DAY = 4; // …o al più tardi all'alba del Giorno 4
 const HAZARD_CHANCE = { first: 0.35, later: 0.55, final: 0.5 }; // probabilità di un evento casuale per fase
+const SUMMON_TOKENS = { natura: 2, ibrido: 2 }; // eventi a disposizione di ogni giocatore eliminato
+const SUSPENSE_ALIVE = 5; // da qui il racconto rallenta e alza la tensione
 const LAST_DAY = 5; // alla notte del Giorno 5 resta per forza un solo vincitore
 
 // nome mostrato: il nickname dei giocatori, nome e cognome dei tributi automatici
@@ -48,6 +50,7 @@ export class Game {
   reset() {
     this.phase = 'lobby'; // lobby | action | clash | narration | ended
     this.step = null; // durante 'action': 'move' (spostamento) poi 'act' (azione)
+    this.suspense = false;
     this.hazards = 0; // eventi dell'arena capitati in questa partita (almeno uno è garantito)
     this.revealed = new Set(); // morti già annunciati dal narratore (prima restano segreti)
     this.day = 1;
@@ -64,7 +67,8 @@ export class Game {
     this.narration = null;
     this.reports = new Map(); // id -> righe dell'ultimo turno che lo riguardano
     this.sponsorQueue = [];
-    this.summonQueue = []; // eventi scatenati dai giocatori eliminati, uno al giorno ciascuno
+    this.summonQueue = []; // eventi dei caduti da scatenare nel racconto di questo turno
+    this.summonChoices = new Map(); // scelte dei caduti nel turno di azione (id -> scelta, null = nessun evento)
     this.deathCounter = 0;
     this.fallenSinceMemorial = [];
     this.winnerId = null;
@@ -144,7 +148,7 @@ export class Game {
       deathOrder: null,
       cause: null,
       lastGiftDay: 0,
-      lastSummonDay: 0,
+      summons: { ...SUMMON_TOKENS }, // eventi che potrà scatenare da eliminato, in tutta la partita
     };
     if (isHuman) {
       const used = new Set(this.humans().map((h) => h.color));
@@ -278,6 +282,7 @@ export class Game {
   beginAction() {
     this.phase = 'action';
     this.choices = new Map();
+    this.summonChoices = new Map(); // scelte dei caduti in questo turno
     this.pending = null;
     // annuncio delle zone che si sigilleranno al tramonto
     this.closing = [];
@@ -292,7 +297,7 @@ export class Game {
     this.step = this.isBloodbath() || this.finalCall ? 'act' : 'move';
     this.timerEnd = this.now() + this.stepSeconds() * 1000;
     this.touch();
-    if (!this.alive().some((t) => t.isHuman)) {
+    if (!this.voters().length) {
       if (this.step === 'move') this.endMove();
       else this.endAction();
     }
@@ -359,11 +364,31 @@ export class Game {
     if (!this.validChoice(t, choice)) return false;
     this.choices.set(id, { action: choice.action, target: choice.target });
     this.touch();
-    if (this.alive().filter((x) => x.isHuman).every((x) => this.choices.has(x.id))) {
+    this.checkAllChosen();
+    return true;
+  }
+
+  // caduti che votano nel turno di azione: giocatori veri eliminati con ancora eventi a disposizione
+  deadVoters() {
+    if (this.phase !== 'action' || this.step !== 'act' || this.isBloodbath()) return [];
+    return this.humans().filter((t) => !t.alive && !this.hiddenDeath(t) && (t.summons.natura + t.summons.ibrido) > 0);
+  }
+
+  // chi deve ancora decidere perché il turno possa chiudersi prima del timer
+  voters() {
+    return [...this.alive().filter((t) => t.isHuman), ...this.deadVoters()];
+  }
+
+  hasDecided(t) {
+    return t.alive ? this.choices.has(t.id) : this.summonChoices.has(t.id);
+  }
+
+  checkAllChosen() {
+    const v = this.voters();
+    if (v.length && v.every((t) => this.hasDecided(t))) {
       if (this.step === 'move') this.endMove();
       else this.endAction();
     }
-    return true;
   }
 
   // apre il racconto della fase: introduzione, richiamo finale, regali degli sponsor
@@ -414,18 +439,27 @@ export class Game {
       const c = this.choices.get(t.id);
       if (c.action !== 'muovi' || !c.target) continue;
       const moves = this.moveTo(t, c.target);
-      this.ev(N.line(this.rng, kind, t, null, { zona: ZONE_BY_ID[c.target].name }), { ids: [t.id], moves, kind: t.isHuman ? 'move' : 'minor', important: t.isHuman });
+      this.ev(N.line(this.rng, kind, t, null, { zona: ZONE_BY_ID[c.target].name }), { ids: [t.id], moves, kind: t.isHuman ? 'move' : 'minor', important: t.isHuman, group: 'move' });
     }
     this.step = 'act';
     this.choices = new Map();
     this.timerEnd = this.now() + this.stepSeconds() * 1000;
     this.touch();
-    if (!this.alive().some((t) => t.isHuman)) this.endAction();
+    if (!this.voters().length) this.endAction();
   }
 
   endAction() {
     if (this.phase !== 'action') return;
     if (this.step === 'move') { this.endMove(); return; }
+    // eventi scelti dai caduti in questo turno: si scalano dalla loro scorta
+    this.summonQueue = [];
+    for (const [id, s] of this.summonChoices || []) {
+      if (!s) continue;
+      const from = this.byId(id);
+      from.summons[s.kind]--;
+      this.summonQueue.push({ from: id, zone: s.zone, key: s.key });
+    }
+    this.summonChoices = new Map();
     for (const t of this.alive()) {
       if (!this.choices.has(t.id)) {
         this.choices.set(t.id, { ...chooseAction(this, t, this.rng), auto: t.isHuman });
@@ -442,6 +476,7 @@ export class Game {
     if (opts.cause) e.cause = opts.cause; // per la kill cam: { type, weapon?, hazard?, killer? }
     if (opts.brutal) e.brutal = opts.brutal;
     if (opts.victim) e.victim = opts.victim;
+    if (opts.group) e.group = opts.group; // eventi minori dello stesso tipo: nel racconto diventano una frase sola
     this.pending.events.push(e);
     return e;
   }
@@ -522,7 +557,7 @@ export class Game {
           t.margini = true;
         } else if (c.action === 'fuga') {
           const moves = this.moveTo(t, c.target);
-          this.ev(N.line(rng, 'fuga', t, null, { zona: ZONE_BY_ID[c.target].name }), { ids: [t.id], moves, kind: t.isHuman ? 'move' : 'minor', important: t.isHuman });
+          this.ev(N.line(rng, 'fuga', t, null, { zona: ZONE_BY_ID[c.target].name }), { ids: [t.id], moves, kind: t.isHuman ? 'move' : 'minor', important: t.isHuman, group: 'fuga' });
         }
         continue;
       }
@@ -536,9 +571,9 @@ export class Game {
           const r = this.r();
           const item = r < 0.6 ? this.randomWeapon() : r < 0.75 ? 'kit' : r < 0.9 ? 'razioni' : null;
           if (item && this.giveItem(t, item)) {
-            this.ev(N.line(rng, 'monoliteLoot', t, null, { item: this.itemName(item) }), { ids: [t.id], kind: 'loot', important: t.isHuman });
+            this.ev(N.line(rng, 'monoliteLoot', t, null, { item: this.itemName(item) }), { ids: [t.id], kind: 'loot', important: t.isHuman, group: 'monoliteLoot' });
           } else {
-            this.ev(N.line(rng, 'monoliteEmpty', t), { ids: [t.id], kind: 'minor', important: t.isHuman });
+            this.ev(N.line(rng, 'monoliteEmpty', t), { ids: [t.id], kind: 'minor', important: t.isHuman, group: 'monoliteEmpty' });
           }
         }
       }
@@ -547,7 +582,7 @@ export class Game {
     // zone sigillate (si chiudono dopo i movimenti)
     if (this.closing.length) {
       for (const z of this.closing) this.closed.add(z);
-      this.ev(`Al tramonto le barriere si chiudono su ${this.closing.map((z) => ZONE_BY_ID[z].name).join(' e ')}.`, { kind: 'zone', important: true, zones: [...this.closing] });
+      this.ev(`Al tramonto le barriere si chiudono su ${N.joinList(this.closing.map((z) => ZONE_BY_ID[z].name))}.`, { kind: 'zone', important: true, zones: [...this.closing] });
       this.pending.events[this.pending.events.length - 1].zones = [...this.closing];
       for (const t of this.alive()) {
         if (this.closed.has(t.zone)) {
@@ -571,7 +606,7 @@ export class Game {
       if (c.action === 'cerca') this.forage(t);
       if (c.action === 'nascondi' && !this.finalCall) {
         t.hp = Math.min(100, t.hp + (this.time === 'notte' ? 15 : 10));
-        this.ev(N.line(rng, this.time === 'notte' ? 'hideNight' : 'hide', t), { ids: [t.id], kind: 'minor', important: false });
+        this.ev(N.line(rng, this.time === 'notte' ? 'hideNight' : 'hide', t), { ids: [t.id], kind: 'minor', important: false, group: 'hide' });
       }
     }
 
@@ -682,20 +717,20 @@ export class Game {
     const z = ZONE_BY_ID[t.zone];
     const chance = 0.3 + t.stats.ingegno * 0.08 + z.food * 0.08 - (this.time === 'notte' ? 0.1 : 0);
     if (this.r() > chance) {
-      this.ev(N.line(rng, 'forageNothing', t), { ids: [t.id], kind: 'minor' });
+      this.ev(N.line(rng, 'forageNothing', t), { ids: [t.id], kind: 'minor', group: 'forageNothing' });
       return;
     }
     if (this.r() < 0.55) {
       t.energy = Math.min(100, t.energy + 35);
-      this.ev(N.line(rng, 'forageFood', t), { ids: [t.id], kind: 'minor', important: t.isHuman });
+      this.ev(N.line(rng, 'forageFood', t), { ids: [t.id], kind: 'minor', important: t.isHuman, group: 'forageFood' });
       return;
     }
     const item = !weaponOf(t) && this.r() < 0.45 ? this.randomWeapon(true) : this.r() < 0.5 ? 'kit' : 'razioni';
     if (this.giveItem(t, item)) {
-      this.ev(N.line(rng, 'forageItem', t, null, { item: this.itemName(item) }), { ids: [t.id], kind: 'loot', important: t.isHuman });
+      this.ev(N.line(rng, 'forageItem', t, null, { item: this.itemName(item) }), { ids: [t.id], kind: 'loot', important: t.isHuman, group: 'forageItem' });
     } else {
       t.energy = Math.min(100, t.energy + 25);
-      this.ev(N.line(rng, 'forageFood', t), { ids: [t.id], kind: 'minor' });
+      this.ev(N.line(rng, 'forageFood', t), { ids: [t.id], kind: 'minor', group: 'forageFood' });
     }
   }
 
@@ -766,7 +801,7 @@ export class Game {
             P.foundSomeone.add(b.id);
           } else if (p > 0.05 && (P.hiders.has(a.id) || P.hiders.has(b.id)) && this.r() < 0.12) {
             const [x, y] = P.hiders.has(a.id) ? [a, b] : [b, a];
-            this.ev(N.line(this.rng, 'sneakPast', x, y), { ids: [x.id, y.id], kind: 'minor', important: x.isHuman || y.isHuman });
+            this.ev(N.line(this.rng, 'sneakPast', x, y), { ids: [x.id, y.id], kind: 'minor', important: x.isHuman || y.isHuman, group: 'sneakPast' });
           }
         }
       }
@@ -820,9 +855,9 @@ export class Game {
           const moves = this.moveTo(t, z);
           const item = this.r() < 0.5 ? 'razioni' : this.r() < 0.5 ? this.randomWeapon(true) : null;
           if (item && this.giveItem(t, item)) {
-            this.ev(N.line(rng, 'margini', t, null, { item: this.itemName(item), zona: ZONE_BY_ID[z].name }), { ids: [t.id], moves, kind: t.isHuman ? 'loot' : 'minor', important: t.isHuman });
+            this.ev(N.line(rng, 'margini', t, null, { item: this.itemName(item), zona: ZONE_BY_ID[z].name }), { ids: [t.id], moves, kind: t.isHuman ? 'loot' : 'minor', important: t.isHuman, group: 'margini' });
           } else {
-            this.ev(N.line(rng, 'marginiEmpty', t, null, { zona: ZONE_BY_ID[z].name }), { ids: [t.id], moves, kind: 'minor', important: t.isHuman });
+            this.ev(N.line(rng, 'marginiEmpty', t, null, { zona: ZONE_BY_ID[z].name }), { ids: [t.id], moves, kind: 'minor', important: t.isHuman, group: 'margini' });
           }
         }
         delete t.margini;
@@ -836,19 +871,19 @@ export class Game {
       if (t.energy < 35 && t.items.includes('razioni')) {
         t.items.splice(t.items.indexOf('razioni'), 1);
         t.energy = Math.min(100, t.energy + 45);
-        this.ev(N.line(rng, 'ration', t, null, { item: SUPPLIES.razioni.name }), { ids: [t.id], kind: 'minor' });
+        this.ev(N.line(rng, 'ration', t, null, { item: SUPPLIES.razioni.name }), { ids: [t.id], kind: 'minor', group: 'ration' });
       }
       if (t.hp < 50 && t.items.includes('kit')) {
         t.items.splice(t.items.indexOf('kit'), 1);
         t.hp = Math.min(100, t.hp + 40);
-        this.ev(N.line(rng, 'medkit', t, null, { item: SUPPLIES.kit.name }), { ids: [t.id], kind: 'minor', important: t.isHuman });
+        this.ev(N.line(rng, 'medkit', t, null, { item: SUPPLIES.kit.name }), { ids: [t.id], kind: 'minor', important: t.isHuman, group: 'medkit' });
       }
       if (t.energy <= 0 && !this.finalCall) {
         if (this.hurt(t, 15)) {
           this.kill(t, 'fame');
           this.ev(N.line(rng, 'hungerDeath', t), { ids: [t.id], deaths: [t.id], kind: 'death', important: true, cause: { type: 'fame' } });
         } else {
-          this.ev(N.line(rng, 'hungerHurt', t), { ids: [t.id], kind: 'minor', important: t.isHuman });
+          this.ev(N.line(rng, 'hungerHurt', t), { ids: [t.id], kind: 'minor', important: t.isHuman, group: 'hungerHurt' });
         }
       }
     }
@@ -869,6 +904,13 @@ export class Game {
       const k = this.byId(brutalest.cause.killer);
       const v = this.byId(brutalest.deaths[0]);
       this.ev(N.brutalLine(rng, brutalest.cause.weapon, k, v), { ids: [k.id, v.id], kind: 'brutal', important: true, victim: v.id });
+    }
+
+    // suspense: la prima volta che restano 5 tributi o meno
+    const left = this.aliveCount();
+    if (!this.suspense && left <= SUSPENSE_ALIVE && left > 1) {
+      this.suspense = true;
+      this.ev(N.suspenseLine(rng, left), { ids: this.alive().map((t) => t.id), kind: 'suspense', important: true });
     }
 
     // memoriale a fine notte o a fine partita
@@ -1017,16 +1059,44 @@ export class Game {
     this.ev(`[[${w.id}]] del Settore ${w.sector} è l'ultimo tributo in piedi. I Giochi sono finiti.`, { ids: [w.id], kind: 'winner', important: true });
   }
 
+  // il racconto resta breve: gli eventi minori dello stesso tipo (spostamenti, riposi, ricerche…)
+  // diventano una sola frase; scontri, morti ed eventi dell'arena restano uno per uno
+  compactEvents(events) {
+    const out = [];
+    const index = []; // posizione nel racconto di ogni evento originale
+    const groups = new Map();
+    events.forEach((e, i) => {
+      if (!e.group) { index[i] = out.push(e) - 1; return; }
+      let g = groups.get(e.group);
+      if (!g) { g = { at: out.push(null) - 1, list: [] }; groups.set(e.group, g); }
+      g.list.push(e);
+      index[i] = g.at;
+    });
+    for (const [key, g] of groups) {
+      if (g.list.length === 1) { out[g.at] = g.list[0]; continue; }
+      const ids = [...new Set(g.list.flatMap((e) => e.ids))];
+      const moves = Object.assign({}, ...g.list.map((e) => e.moves));
+      const people = ids.map((id) => this.byId(id));
+      out[g.at] = {
+        text: N.groupLine(this.rng, key, people, this.time), ids, kind: g.list.some((e) => e.kind === 'move') ? 'move' : 'minor',
+        deaths: [], moves, important: false, grouped: true,
+      };
+    }
+    return { events: out, index };
+  }
+
   startNarration() {
     const P = this.pending;
-    // resoconto personale per i telefoni
+    const { events, index } = this.compactEvents(P.events);
+    // resoconto personale per i telefoni: le frasi originali, una per evento
     this.reports = new Map();
     P.events.forEach((e, i) => {
       for (const id of e.ids) {
         if (!this.reports.has(id)) this.reports.set(id, []);
-        this.reports.get(id).push({ i, text: e.text });
+        this.reports.get(id).push({ i: index[i], text: e.text });
       }
     });
+    P.events = events;
     this.narrIndex = -1; // fin dove è arrivato il narratore
     this.narration = {
       id: `${this.day}-${this.time}`,
@@ -1108,15 +1178,17 @@ export class Game {
     return true;
   }
 
-  // un giocatore eliminato scatena un evento dell'arena: una volta al giorno, in una zona aperta a scelta
+  // un giocatore eliminato sceglie, nello stesso turno di azione dei vivi, un evento da scatenare (o nessuno).
+  // Ha in tutto 2 eventi naturali e 2 ibridi, e ne usa al massimo uno per turno.
   summon(fromId, zone, key) {
     const from = this.byId(fromId);
-    if (!from || from.alive || !from.isHuman || this.hiddenDeath(from)) return false;
-    if (this.phase === 'ended' || this.phase === 'lobby' || from.lastSummonDay >= this.day) return false;
-    if (!N.HAZARDS[key] || !ZONE_BY_ID[zone] || this.closed.has(zone)) return false;
-    from.lastSummonDay = this.day;
-    this.summonQueue.push({ from: fromId, zone, key });
+    if (!from || !this.deadVoters().includes(from) || this.summonChoices.has(fromId)) return false;
+    if (!key) { this.summonChoices.set(fromId, null); this.touch(); this.checkAllChosen(); return true; }
+    const kind = N.HAZARDS[key]?.kind;
+    if (!kind || !from.summons[kind] || !ZONE_BY_ID[zone] || zone === 'centro' || this.closed.has(zone)) return false;
+    this.summonChoices.set(fromId, { zone, key, kind });
     this.touch();
+    this.checkAllChosen();
     return true;
   }
 
@@ -1145,7 +1217,8 @@ export class Game {
       diedAt: t.diedAt,
       deathOrder: t.deathOrder,
       cause: t.cause,
-      hasChosen: this.phase === 'action' && this.choices.has(t.id),
+      hasChosen: this.phase === 'action' && this.hasDecided(t),
+      voting: this.phase === 'action' && !t.alive && this.deadVoters().includes(t),
     };
   }
 
@@ -1222,7 +1295,12 @@ export class Game {
         ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${fullName(x)}`, sector: x.sector, hp: this.shown(x, 'hp'), color: x.color })) }
         : null,
       summon: !t.alive && !hidden && this.phase !== 'ended'
-        ? { canSummon: t.lastSummonDay < this.day, events: N.HAZARD_KEYS.map((k) => ({ key: k, title: N.HAZARDS[k].title, kind: N.HAZARDS[k].kind })) }
+        ? {
+          open: this.deadVoters().includes(t) && !this.summonChoices.has(t.id),
+          chosen: this.summonChoices?.has(t.id) ? (() => { const s = this.summonChoices.get(t.id); return s ? { title: N.HAZARDS[s.key].title, zone: ZONE_BY_ID[s.zone].name } : { none: true }; })() : null,
+          left: (() => { const l = { ...t.summons }; const s = this.summonChoices?.get(t.id); if (s) l[s.kind]--; return l; })(), // già scalato l'evento scelto in questo turno
+          events: N.HAZARD_KEYS.map((k) => ({ key: k, title: N.HAZARDS[k].title, kind: N.HAZARDS[k].kind })),
+        }
         : null,
       winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${fullName(w)}`, sector: w.sector }; })() : null,
       placement: !t.alive && !hidden && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,

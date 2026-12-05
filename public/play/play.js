@@ -11,6 +11,13 @@ let pendingAction = null; // azione con destinazione da scegliere (bagno di sang
 let pickZone = null; // zona toccata sulla mappa nel turno di spostamento
 let pickPerson = null; // persona scelta nel turno di azione
 let sponsorTarget = null;
+// a cosa serve ogni dote: compare sotto la dote corrispondente
+const STAT_DESC = {
+  forza: 'Vinci gli scontri corpo a corpo.',
+  agilita: 'Fuggi, insegui, schivi i pericoli.',
+  ingegno: 'Trovi cibo e oggetti, scampi alle trappole.',
+  furtivita: 'Ti nascondi e passi senza farti notare.',
+};
 let summonZone = null; // evento dei caduti: zona e tipo scelti
 let summonKey = null;
 let summonOpen = []; // zone che si possono colpire adesso
@@ -114,7 +121,7 @@ function drawStats() {
   $('#stat-rows').innerHTML = info.statKeys.map((k) => {
     const val = draftStats[k];
     const pips = Array.from({ length: info.statMax }, (_, i) => `<span class="pip ${i < val ? 'on' : ''}"></span>`).join('');
-    return `<div class="stat-row"><div><div class="stat-name">${info.statLabels[k]}</div><div class="pips">${pips}</div></div>
+    return `<div class="stat-row"><div><div class="stat-name">${info.statLabels[k]}</div><div class="stat-desc">${STAT_DESC[k] || ''}</div><div class="pips">${pips}</div></div>
       <div class="steppers"><button class="step" data-k="${k}" data-d="-1" ${val <= info.statMin ? 'disabled' : ''}>−</button>
       <button class="step" data-k="${k}" data-d="1" ${val >= info.statMax || left <= 0 ? 'disabled' : ''}>+</button></div></div>`;
   }).join('');
@@ -308,23 +315,35 @@ function renderSummon(v) {
   const sm = v.summon;
   if (!sm || !info) { box.innerHTML = ''; box.hidden = true; return; }
   box.hidden = false;
-  if (!sm.canSummon) {
-    box.innerHTML = '<h2>Vendetta dei caduti</h2><p class="muted">Hai già scatenato l\'arena oggi. Domani potrai colpire ancora.</p>';
+  const left = sm.left;
+  const tokens = `<div class="sm-tokens"><span>🌿 Natura: <b>${left.natura}</b></span><span>☠ Ibridi: <b>${left.ibrido}</b></span></div>`;
+  const head = '<h2>Vendetta dei caduti</h2>';
+  if (left.natura + left.ibrido === 0) { box.innerHTML = `${head}<p class="muted">Hai usato tutti i tuoi eventi. Ora puoi solo guardare… e aiutare come sponsor.</p>`; return; }
+  if (sm.chosen) {
+    box.innerHTML = `${head}${tokens}<div class="big">${sm.chosen.none ? 'Nessun evento questo turno' : `${esc(sm.chosen.title)} → ${esc(sm.chosen.zone)}`}</div><p class="muted small">Aspetta che i tributi finiscano di scegliere.</p>`;
+    return;
+  }
+  if (!sm.open) {
+    box.innerHTML = `${head}${tokens}<p class="muted small">Hai in tutto 2 eventi naturali e 2 ibridi. Potrai sceglierne uno nel turno di azione, insieme ai tributi ancora in vita.</p>`;
     return;
   }
   const closed = v.map?.closed || [];
   const open = info.zones.filter((z) => z.id !== 'centro' && !closed.includes(z.id));
   summonOpen = open.map((z) => z.id);
   if (summonZone && !summonOpen.includes(summonZone)) summonZone = null;
+  if (summonKey && !sm.events.find((e) => e.key === summonKey && left[e.kind] > 0)) summonKey = null;
   const zone = open.find((z) => z.id === summonZone);
   const ev = sm.events.find((e) => e.key === summonKey);
-  const chips = (kind) => sm.events.filter((e) => e.kind === kind).map((e) => `<button class="chip ${e.key === summonKey ? 'sel' : ''}" data-hz="${e.key}">${HAZARD_ICON[e.key] || '✦'} ${esc(e.title)}</button>`).join('');
-  box.innerHTML = `<h2>Vendetta dei caduti</h2><p class="muted small">Una volta al giorno scegli una zona e scateni l'arena su chi si trova lì. Può ferire o uccidere.</p>
-    <div class="map-box">${miniMap(info.zones, { closed, closing: v.map?.closing || [], selectable: open.map((z) => z.id), selected: summonZone })}</div>
+  const chips = (kind) => (left[kind] > 0
+    ? sm.events.filter((e) => e.kind === kind).map((e) => `<button class="chip ${e.key === summonKey ? 'sel' : ''}" data-hz="${e.key}">${HAZARD_ICON[e.key] || '✦'} ${esc(e.title)}</button>`).join('')
+    : '<span class="muted small">Esauriti</span>');
+  box.innerHTML = `${head}<p class="muted small">Tocca a te, insieme ai tributi: scegli una zona e un evento da scatenare. Uno solo per turno.</p>${tokens}
+    <div class="map-box">${miniMap(info.zones, { closed, closing: v.map?.closing || [], selectable: summonOpen, selected: summonZone })}</div>
     <div class="zone-chips">${open.map((z) => `<button class="chip ${z.id === summonZone ? 'sel' : ''}" data-zone="${z.id}">${esc(z.name)}</button>`).join('')}</div>
     <h3 class="sm-h">La natura</h3><div class="zone-chips">${chips('natura')}</div>
     <h3 class="sm-h">Gli ibridi</h3><div class="zone-chips">${chips('ibrido')}</div>
-    ${zone && ev ? `<button class="btn gold" id="summon-go">Scatena ${esc(ev.title.toLowerCase())} su ${esc(zone.name)}</button>` : `<p class="muted small center-text">${zone ? 'Ora scegli cosa scatenare.' : 'Tocca una zona sulla mappa.'}</p>`}`;
+    ${zone && ev ? `<button class="btn gold" id="summon-go">Scatena ${esc(ev.title.toLowerCase())} su ${esc(zone.name)}</button>` : `<p class="muted small center-text">${zone ? 'Ora scegli cosa scatenare.' : 'Tocca una zona sulla mappa.'}</p>`}
+    <button class="btn" id="summon-skip">Nessun evento questo turno</button>`;
 }
 $('#d-summon').addEventListener('click', async (e) => {
   const z = e.target.closest('[data-zone]');
@@ -335,6 +354,7 @@ $('#d-summon').addEventListener('click', async (e) => {
     const r = await send('player:summon', { zone: summonZone, key: summonKey });
     if (r.ok) { toast('Fatto: l\'arena colpirà nel prossimo racconto.'); summonZone = null; summonKey = null; }
   }
+  if (e.target.closest('#summon-skip')) send('player:summon', {});
 });
 
 $('#d-sponsor').addEventListener('click', async (e) => {

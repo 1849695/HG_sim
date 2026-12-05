@@ -47,7 +47,7 @@ function updateMood() {
   else if (player.winner || (state.phase === 'ended' && !player.running)) mood = 'victory';
   else if (state.phase === 'lobby') mood = 'lobby';
   else if (state.phase === 'clash' && !player.running) mood = 'clash';
-  else if (state.finalCall) mood = 'final';
+  else if (state.finalCall || player.suspense) mood = 'final';
   else if (day === 1 && time === 'giorno') mood = 'bloodbath';
   else mood = time === 'notte' ? 'night' : 'day';
   music.setMood(mood);
@@ -197,7 +197,7 @@ $('#start').onclick = () => {
 // ---------------- partita ----------------
 const KIND_ICON = {
   death: 'Caduto', fight: 'Scontro', ally: 'Alleanza', loot: 'Bottino', move: 'Movimento', hazard: 'Arena',
-  zone: 'Barriere', sponsor: 'Sponsor', memorial: 'Rintocchi', minor: '', phase: '', winner: '', brutal: 'La più feroce',
+  zone: 'Barriere', sponsor: 'Sponsor', memorial: 'Rintocchi', minor: '', phase: '', winner: '', brutal: 'La più feroce', suspense: 'Ultimi tributi',
 };
 
 function renderArena(prevPhase) {
@@ -258,8 +258,8 @@ function renderOverlay() {
   const s = state;
   const ov = $('#map-overlay');
   if (s.phase === 'action') {
-    const humans = s.tributes.filter((t) => t.isHuman && t.alive);
-    const chips = humans.map((t) => `<span class="chip ${t.hasChosen ? 'done' : ''}" style="--c:${t.color}"><span class="d">${esc(t.name[0])}</span>${esc(t.name)}</span>`).join('');
+    const humans = s.tributes.filter((t) => t.isHuman && (t.alive || t.voting));
+    const chips = humans.map((t) => `<span class="chip ${t.hasChosen ? 'done' : ''} ${t.alive ? '' : 'ghost'}" style="--c:${t.color}"><span class="d">${t.alive ? esc(t.name[0]) : '✝'}</span>${esc(t.name)}</span>`).join('');
     const closing = s.closing.length ? `<div class="ov-sub" style="color:#ffb4a6">Al tramonto si sigilleranno: ${s.closing.map((z) => esc(info.zones.find((x) => x.id === z).name)).join(', ')}</div>` : '';
     const title = s.bloodbath ? 'Sulle piattaforme' : s.finalCall ? 'Richiamo finale' : s.step === 'move' ? 'Turno 1 · Spostamento' : 'Turno 2 · Azione';
     ov.innerHTML = `<div class="ov-card"><div class="ov-title">${title}</div>
@@ -327,8 +327,9 @@ function durationFor(e) {
   if (e.kind === 'memorial') ms = 4500 + e.ids.length * 1200;
   else if (e.kind === 'winner') ms = 7000;
   else if (e.kind === 'phase') ms = 5000 + words * 60;
+  else if (e.kind === 'suspense') ms = 7000 + words * 120;
   else if (e.important || e.kind === 'death') ms = 4500 + words * 170;
-  else ms = 3200 + words * 110;
+  else ms = 2200 + words * 70; // movimenti, riposi e ricerche scorrono veloci: il tempo va a scontri ed eventi
   return ms * SPEEDS[speedIdx][1];
 }
 
@@ -360,6 +361,7 @@ async function playNarration(n) {
   player.zones = { ...n.startZones };
   player.alive = new Set(n.startAlive);
   player.opening = n.day === 1 && n.time === 'giorno';
+  if (player.opening) player.suspense = false;
   player.nDay = n.day;
   player.nTime = n.time;
   updateMood();
@@ -400,7 +402,9 @@ async function playNarration(n) {
     draw();
     showEvent(e);
     if (e.kind === 'winner') { player.winner = true; updateMood(); }
+    if (e.kind === 'suspense') { player.suspense = true; updateMood(); document.body.classList.add('suspense'); await sleep(900); }
     await narrate(e);
+    if (e.kind === 'suspense') document.body.classList.remove('suspense');
   }
   socket.emit('host:narration-progress', { id: n.id, index: n.events.length - 1 });
   draw();

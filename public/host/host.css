@@ -444,3 +444,10 @@ body[data-phase="ended"] #ended { display: flex; }
 @keyframes venom { 50% { fill: rgba(90,200,80,.4); } 100% { fill: rgba(60,140,60,.3); } }
 .kc-anim .vein { fill: none; stroke: #7cf06a; stroke-width: 4; stroke-dasharray: 500; stroke-dashoffset: 500; filter: drop-shadow(0 0 6px #7cf06a); animation: draw 1.6s .8s forwards; }
 body.kc-on .stage, body.kc-on .hud { visibility: hidden; }
+
+/* tensione quando restano pochi tributi */
+.current.k-suspense { font-family: var(--serif); text-align: center; font-size: 1.3rem; border-color: rgba(226,83,59,.6); animation: heartbeat 1.1s ease-in-out infinite; }
+.current.k-suspense::before { background: var(--ember); }
+body.suspense .stage { filter: saturate(.55) brightness(.75); transition: filter 1.2s; }
+@keyframes heartbeat { 0%, 100% { box-shadow: 0 0 0 rgba(226,83,59,0); } 15% { box-shadow: 0 0 34px rgba(226,83,59,.55); } 30% { box-shadow: 0 0 6px rgba(226,83,59,.2); } 45% { box-shadow: 0 0 26px rgba(226,83,59,.45); } }
+.chips .chip.ghost { opacity: .75; font-style: italic; }

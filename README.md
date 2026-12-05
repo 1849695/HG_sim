@@ -6,7 +6,7 @@ Gioco di sopravvivenza **narrativo e interattivo** per serate tra amici. Ventiqu
 - **Turni simultanei**: tutti scelgono insieme, il timer si ferma appena hanno scelto tutti.
 - **Scontri faccia a faccia**: attacca, fuggi o proponi un'alleanza, scelti in contemporanea.
 - **Mappa dell'arena** animata, giorno e notte, zone che si sigillano, eventi improvvisi.
-- Chi viene eliminato può scatenare ogni giorno un **evento dell'arena** in una zona a scelta e mandare regali ai sopravvissuti come **sponsor**.
+- Chi viene eliminato può scatenare fino a quattro **eventi dell'arena** (2 naturali, 2 ibridi) in una zona a scelta e mandare regali ai sopravvissuti come **sponsor**.
 - Funziona **in locale**, senza internet e senza account.
 
 > Ambientazione, nomi e testi sono originali.
@@ -127,7 +127,7 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 4. Guardate la **cronaca** sullo schermo grande: possono capitare eventi naturali o attacchi di ibridi. Il tuo telefono ti dice che sei morto solo quando lo annuncia il narratore. A fine fase la **kill cam** mostra i caduti uno alla volta.
 5. Alla fine di ogni fase compare il **resoconto** con tutto quello che è successo: rileggetelo con calma e premete **Continua** (o Invio) quando siete pronti.
 
-Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi (o al Giorno 4) scatta il **richiamo finale** al Monolite, e la notte del Giorno 5 resta per forza un solo vincitore. Se vieni eliminato, dal telefono puoi scatenare una volta al giorno un evento naturale o gli ibridi su una zona a tua scelta.
+Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi (o al Giorno 4) scatta il **richiamo finale** al Monolite, e la notte del Giorno 5 resta per forza un solo vincitore. Se vieni eliminato hai 2 eventi naturali e 2 ibridi da scatenare dal telefono, uno per turno, scegliendo nella stessa finestra dei tributi ancora in vita.
 
 In alto a destra: **Cronaca: lenta / normale / veloce** cambia la velocità del racconto, **♪** attiva o spegne musica ed effetti, **🗣** attiva o spegne la voce narrante, **»** salta al resoconto (o chiude in anticipo il turno). La freccia → della tastiera passa alla frase successiva.
 

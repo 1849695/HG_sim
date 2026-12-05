@@ -203,3 +203,6 @@ input:focus { outline: none; border-color: var(--gold); }
 #d-summon { margin-bottom: 14px; }
 #d-summon .sm-h { margin: 6px 0 0; font-size: .8rem; }
 #d-summon .btn { margin-top: 6px; }
+#d-summon .sm-tokens { display: flex; gap: 16px; justify-content: center; font-size: .95rem; }
+#d-summon .big { font-family: var(--serif); font-size: 1.2rem; text-align: center; color: #f3dc9a; }
+.stat-desc { font-size: .8rem; color: var(--muted); margin: 2px 0 6px; line-height: 1.3; }
