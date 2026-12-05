@@ -116,6 +116,7 @@ socket.on('host:state', (s) => {
   if (['action', 'clash', 'narration'].includes(s.phase) || player.running) renderArena(prevPhase);
   if (s.phase === 'ended' && !player.running) renderEnded();
   if (s.phase === 'lobby') player.winner = false;
+  updateRecap(s);
   updateMood();
 });
 
@@ -579,8 +580,8 @@ function showSummary(n) {
       <ol class="sum-events">${list}</ol>
       <aside class="sum-side"><h3>Caduti</h3>${fallen}${brutal ? `<h3>L'uccisione più feroce</h3><div class="sum-line brutal">${renderNames(brutal.text.replace(/^L'uccisione più feroce: /, ''), byId)}</div>` : ''}${al ? `<h3>Alleanze</h3>${al}` : ''}</aside>
     </div>
-    <footer class="sum-foot"><span class="muted">Rileggete con calma. Si prosegue quando premete Continua.</span>
-      <button class="btn gold" id="sum-continue">${next}</button></footer>
+    <footer class="sum-foot"><div class="sum-ready" id="sum-ready"><span class="muted">Rileggete con calma. Si prosegue quando tutti premono <b>PRONTO</b> sul telefono.</span></div>
+      <button class="btn ghost" id="sum-continue" title="Per chi gioca senza telefoni">${next}</button></footer>
   </div>`;
   box.classList.add('show');
   return new Promise((resolve) => {
@@ -591,10 +592,27 @@ function showSummary(n) {
       resolve();
     };
     player.summaryDone = done;
+    player.summaryId = n.id;
     $('#sum-continue').onclick = done;
+    send('host:recap', n.id); // i telefoni mostrano PRONTO
+    updateRecap(state);
     // breve stacco parlato: il riassunto della fase, letto con calma
     setTimeout(() => { if (player.summaryDone === done) narrator.say(recap, { rate: SPEECH_RATE[speedIdx] * 0.96 }); }, 700);
   });
+}
+
+// chi ha già premuto PRONTO; quando ci sono tutti il resoconto si chiude da solo
+function updateRecap(s) {
+  const r = s?.recap;
+  if (!player.summaryDone || !r || r.id !== player.summaryId) return;
+  if (r.done) { player.summaryDone(); return; }
+  const el = $('#sum-ready');
+  if (!el) return;
+  const chip = (id, ok) => { const t = byId(id); return t ? `<span class="rchip ${ok ? 'ok' : ''}" style="--c:${t.color}">${ok ? '✓ ' : ''}${esc(t.name)}</span>` : ''; };
+  const total = r.ready.length + r.waiting.length;
+  el.innerHTML = total
+    ? `<span class="muted">Pronti <b>${r.ready.length}</b> su ${total} · premete <b>PRONTO</b> sul telefono</span><div class="rchips">${r.ready.map((id) => chip(id, true)).join('')}${r.waiting.map((id) => chip(id, false)).join('')}</div>`
+    : '<span class="muted">Nessun telefono collegato: premi Continua per andare avanti.</span>';
 }
 
 $('#btn-skip').onclick = () => {

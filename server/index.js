@@ -183,6 +183,8 @@ io.on('connection', (socket) => {
   socket.on('host:narration-done', hostOnly((id) => {
     if (game.narration && game.narration.id === id) game.narrationDone();
   }));
+  // resoconto aperto sullo schermo: i telefoni mostrano il pulsante PRONTO
+  socket.on('host:recap', hostOnly((id) => game.openRecap(id)));
   socket.on('host:new-game', hostOnly(() => {
     // tiene i giocatori veri collegati, azzera tutto il resto
     const humans = game.humans().map((h) => ({ token: h.token, name: h.name, surname: h.surname, stats: h.stats, ready: h.ready }));
@@ -224,6 +226,7 @@ io.on('connection', (socket) => {
   socket.on('player:stats', asPlayer((id, stats) => {
     if (!game.setStats(id, stats || {})) throw new Error('Distribuzione non valida.');
   }));
+  socket.on('player:recap-ready', asPlayer((id) => { game.recapReady(id); }));
   socket.on('player:choose', asPlayer((id, c) => {
     if (!game.submitAction(id, c)) throw new Error('Scelta non valida.');
   }));

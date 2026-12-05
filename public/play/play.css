@@ -206,3 +206,10 @@ input:focus { outline: none; border-color: var(--gold); }
 #d-summon .sm-tokens { display: flex; gap: 16px; justify-content: center; font-size: .95rem; }
 #d-summon .big { font-family: var(--serif); font-size: 1.2rem; text-align: center; color: #f3dc9a; }
 .stat-desc { font-size: .8rem; color: var(--muted); margin: 2px 0 6px; line-height: 1.3; }
+
+/* resoconto di fine fase: pulsante PRONTO sopra a tutto */
+.recap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(5,7,10,.88); }
+.recap[hidden] { display: none; }
+.recap .card { width: 100%; max-width: 420px; text-align: center; }
+.recap .btn.big { font-size: 1.5rem; padding: 22px; letter-spacing: .12em; }
+.recap .btn:disabled { opacity: .7; }

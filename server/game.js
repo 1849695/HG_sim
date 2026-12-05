@@ -81,6 +81,7 @@ export class Game {
     this.closureOrder = null;
     this.finalCall = false;
     this.narration = null;
+    this.recap = null; // resoconto aperto: chi ha premuto PRONTO
     this.reports = new Map(); // id -> righe dell'ultimo turno che lo riguardano
     this.sponsorQueue = [];
     this.summonQueue = []; // eventi dei caduti da scatenare nel racconto di questo turno
@@ -1173,8 +1174,40 @@ export class Game {
     return !t.alive && !this.revealed.has(t.id) && (this.phase === 'clash' || this.phase === 'narration');
   }
 
+  // resoconto di fine fase sullo schermo principale: si va avanti quando tutti i giocatori
+  // collegati (vivi o eliminati) premono PRONTO sul telefono
+  openRecap(id) {
+    if (this.phase !== 'narration' || !this.narration || this.narration.id !== id) return;
+    if (this.recap?.id === id) return;
+    for (const t of this.tributes) if (!t.alive) this.revealed.add(t.id); // il racconto è finito: ogni morte è nota
+    this.narrIndex = this.narration.events.length - 1;
+    this.recap = { id, ready: new Set() };
+    this.touch();
+  }
+
+  recapReady(pid) {
+    const t = this.byId(pid);
+    if (!this.recap || this.phase !== 'narration' || !t?.isHuman) return false;
+    this.recap.ready.add(pid);
+    this.touch();
+    return true;
+  }
+
+  recapStatus() {
+    if (!this.recap || this.phase !== 'narration') return null;
+    const needed = this.humans().filter((t) => t.connected !== false);
+    const ready = needed.filter((t) => this.recap.ready.has(t.id));
+    return {
+      id: this.recap.id,
+      ready: ready.map((t) => t.id),
+      waiting: needed.filter((t) => !this.recap.ready.has(t.id)).map((t) => t.id),
+      done: needed.length > 0 && ready.length === needed.length,
+    };
+  }
+
   narrationDone() {
     if (this.phase !== 'narration') return;
+    this.recap = null;
     for (const t of this.tributes) if (!t.alive) this.revealed.add(t.id);
     this.narrIndex = Infinity;
     if (this.winnerId) {
@@ -1270,6 +1303,7 @@ export class Game {
       closed: [...this.closed],
       closing: this.closing,
       finalCall: this.finalCall,
+      recap: this.recapStatus(),
       bloodbath: this.isBloodbath(),
       clashes: this.clashes.map((c) => ({ a: c.a, b: c.b, human: c.human, done: !!(c.choices[c.a] && c.choices[c.b]) })),
       narration: this.phase === 'narration' ? this.narration : null,
@@ -1339,6 +1373,7 @@ export class Game {
           events: N.HAZARD_KEYS.map((k) => ({ key: k, title: N.HAZARDS[k].title, kind: N.HAZARDS[k].kind })),
         }
         : null,
+      recap: this.recap && this.phase === 'narration' ? { ready: this.recap.ready.has(id) } : null,
       winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${fullName(w)}`, sector: w.sector }; })() : null,
       placement: !t.alive && !hidden && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,
       killedBy: !t.alive && !hidden ? this.killerOf(t) : null,

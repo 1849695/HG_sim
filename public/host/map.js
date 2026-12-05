@@ -150,6 +150,7 @@ export class ArenaMap {
     const helpers = { C, R0, R1, R2, pt, annular };
     const terrain = el('g', { filter: 'url(#terrainFx)', class: 'terrain' }, world);
     drawTerrain(terrain, this.zones, this.geo, helpers);
+    this.bakeTerrain(terrain, defs);
     drawBorders(el('g', { class: 'borders' }, world), this.zones, this.geo, helpers);
     this.zoneEls = {};
     const overlays = el('g', { class: 'zone-overlays' }, world);
@@ -187,6 +188,32 @@ export class ArenaMap {
     }
     this.markers = el('g', { class: 'markers' }, s);
     this.tokenLayer = el('g', { class: 'tokens' }, s);
+  }
+
+  // Il filtro del terreno (rilievo, bordi mossi, grana) è molto pesante: il browser lo ricalcola
+  // ogni volta che qualcosa si muove sopra la mappa (pedine, bagliore del Monolite, zoom), e sui
+  // portatili la pagina va a scatti. Lo calcoliamo una volta sola su un'immagine e usiamo quella.
+  bakeTerrain(terrain, defs) {
+    const SIZE = 3072; // basta anche per lo zoom sul Monolite
+    const ser = new XMLSerializer();
+    const src = `<svg xmlns="${NS}" width="${SIZE}" height="${SIZE}" viewBox="0 0 1000 1000">${ser.serializeToString(defs)}${ser.serializeToString(terrain)}</svg>`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = SIZE;
+        cv.getContext('2d').drawImage(img, 0, 0, SIZE, SIZE);
+        cv.toBlob((blob) => {
+          URL.revokeObjectURL(url);
+          if (!blob || !terrain.isConnected) return;
+          const image = el('image', { href: URL.createObjectURL(blob), x: 0, y: 0, width: 1000, height: 1000, class: 'terrain', preserveAspectRatio: 'none' });
+          terrain.replaceWith(image);
+        }, 'image/png');
+      } catch { URL.revokeObjectURL(url); } // se il browser non lo permette resta il terreno vettoriale
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
   }
 
   setZones({ closed = [], closing = [], hazard = [] }) {

@@ -86,6 +86,25 @@ socket.on('player:state', (v) => {
     else if (v.phase === 'action' && v.me.alive) vibrate(120);
   }
   render(prev);
+  renderRecap();
+});
+
+// resoconto di fine fase: si va avanti quando tutti premono PRONTO
+function renderRecap() {
+  const r = view?.recap;
+  const box = $('#recap');
+  box.hidden = !r;
+  if (!r) return;
+  const b = $('#recap-ready');
+  b.disabled = r.ready;
+  b.textContent = r.ready ? '✓ Pronto' : 'PRONTO';
+  $('#recap-text').textContent = r.ready ? 'Aspettiamo gli altri giocatori.' : 'Leggi con calma. Quando hai finito premi PRONTO: si va avanti quando sono pronti tutti.';
+}
+$('#recap-ready').addEventListener('click', async () => {
+  $('#recap-ready').disabled = true;
+  vibrate(40);
+  const r = await send('player:recap-ready');
+  if (!r?.ok) $('#recap-ready').disabled = false;
 });
 
 function render() {

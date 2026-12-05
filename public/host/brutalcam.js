@@ -913,6 +913,7 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
 
     // ---- ciclo ----
     let t = 0, last = performance.now(), done = false, ci = 0;
+    const perf = { n: 0, sum: 0 };
     const tmpLook = new THREE.Vector3();
     const poseBones = [];
     for (const ch of [K, V]) ch.root.traverse((o) => { if (o.isBone) poseBones.push(o); });
@@ -934,7 +935,13 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
 
     const frame = (now) => {
       if (done || box.dataset.run !== runId) { if (!done) finish(); return; }
-      const real = step || Math.min(0.05, (now - last) / 1000); last = now;
+      const real = step || Math.min(0.05, (now - last) / 1000);
+      // computer lento (es. portatile senza scheda grafica): dopo i primi fotogrammi si abbassa la risoluzione
+      if (!step && perf.n < 40) {
+        perf.n++; if (perf.n > 8) perf.sum += now - last;
+        if (perf.n === 40 && perf.sum / 32 > 30 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); composer.setPixelRatio(1); onResize(); }
+      }
+      last = now;
       const sp = C.speedAt(t);
       const dt = real * sp;
       t += dt;

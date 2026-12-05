@@ -79,7 +79,7 @@ body[data-phase="ended"] #ended { display: flex; }
 
 .lobby-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 26vw) 1fr; gap: 2vw; }
 .join-card { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 28px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 20px; text-align: center; backdrop-filter: blur(8px);
+  align-items: center; justify-content: center; gap: 20px; text-align: center;
   box-shadow: 0 30px 80px rgba(0,0,0,.45); }
 .qr-frame { padding: 14px; border-radius: 18px; background: #f3e7c9; box-shadow: 0 0 0 1px rgba(216,180,90,.5), 0 0 60px rgba(216,180,90,.22); }
 .qr-frame img { display: block; width: min(20vw, 34vh); height: auto; image-rendering: pixelated; }
@@ -91,7 +91,7 @@ body[data-phase="ended"] #ended { display: flex; }
 .humans-count small { font-size: .9rem; color: var(--muted); font-family: var(--sans); }
 
 .roster-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 24px; min-height: 0; display: flex;
-  flex-direction: column; backdrop-filter: blur(8px); }
+  flex-direction: column; }
 .panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
 .panel-head h2 { font-family: var(--serif); margin: 0; font-size: 1.3rem; letter-spacing: .12em; color: var(--gold-2); text-transform: uppercase; }
 .tribute-count { color: var(--muted); }
@@ -290,7 +290,7 @@ body[data-phase="ended"] #ended { display: flex; }
 
 /* resoconto di fine fase */
 .summary { position: fixed; inset: 0; z-index: 25; display: none; align-items: center; justify-content: center; padding: 4vh 4vw;
-  background: rgba(3,5,8,.72); backdrop-filter: blur(6px); }
+  background: rgba(3,5,8,.88); }
 .summary.show { display: flex; animation: fadeIn .6s; }
 .sum-panel { width: min(1400px, 100%); max-height: 100%; display: flex; flex-direction: column; background: rgba(14,17,23,.96); border: 1px solid var(--line);
   border-radius: 24px; box-shadow: 0 40px 120px rgba(0,0,0,.7); overflow: hidden; }
@@ -475,3 +475,9 @@ body.suspense .stage { filter: saturate(.55) brightness(.75); transition: filter
 #lobby .brand h1 { font-size: clamp(2.6rem, 6.5vw, 5.4rem); }
 /* richiamo finale: la mappa zooma sul Monolite e non deve uscire dal suo riquadro */
 #map.focus-mono { overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 3px rgba(216,180,90,.35), 0 0 60px rgba(255,60,40,.35); }
+
+/* resoconto: chi ha premuto PRONTO sul telefono */
+.sum-ready { display: flex; flex-direction: column; gap: 6px; }
+.rchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rchip { font-size: .8rem; padding: 3px 10px; border-radius: 99px; border: 1px solid rgba(255,255,255,.15); color: var(--muted); }
+.rchip.ok { border-color: var(--c); color: #fff; background: color-mix(in srgb, var(--c) 30%, transparent); }
