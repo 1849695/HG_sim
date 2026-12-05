@@ -38,7 +38,7 @@ server/
   data.js       settori, zone e adiacenze, armi, colori, nomi casuali
   tts.js        voce generata dal server: Kokoro/Piper offline o Fish Audio (lettura di .env, cache, rotta /api/tts)
 public/
-  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js, killcam.js, brutalcam.js in 3D con three.js, brutalcam2d.js di ripiego, models/ con il manichino CC0)
+  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js, killcam.js, brutalcam.js in 3D con three.js, brutalscenes.js con le scene su misura per coltello, lancia, mani e dirupo, brutalcam2d.js di ripiego, models/ con il manichino CC0)
   play/         pagina telefono (index.html, play.css, play.js, minimap.js)
   shared/       font e utilità comuni
 scripts/simulate.js

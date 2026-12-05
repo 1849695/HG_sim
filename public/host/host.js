@@ -444,7 +444,7 @@ async function showBrutalCam(cam) {
   music.duck(true);
   // il filmato 3D ha il suo sonoro sintetizzato (colpi, ossa, sangue): gli passiamo il contesto audio
   const { playBrutalCam } = await brutalCam();
-  await playBrutalCam($('#brutalcam'), { killer: esc(fullName(k)), victim: esc(fullName(v)), weapon: cam.weapon, killerColor: col(k), victimColor: col(v), audio: audio.on ? ac() : null });
+  await playBrutalCam($('#brutalcam'), { killer: esc(fullName(k)), victim: esc(fullName(v)), weapon: cam.weapon, place: info.zones.find((z) => z.id === cam.zone)?.biome, killerColor: col(k), victimColor: col(v), audio: audio.on ? ac() : null });
   music.duck(false);
   document.body.classList.remove('kc-on');
 }

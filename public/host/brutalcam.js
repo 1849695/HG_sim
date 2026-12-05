@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as SCENES from './brutalscenes.js';
 
 const MODEL = '/host/models/manichino.glb';
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -298,6 +299,16 @@ function makeSound(ctx) {
     squirt(at = 0) { noiseHit({ at, type: 'bandpass', f: rnd(500, 900), f2: 250, q: 5, peak: 0.25, a: 0.02, d: 0.25, rate: 0.7 }); },
     splash(at = 0) { noiseHit({ at, type: 'bandpass', f: 1200, f2: 400, q: 2, peak: 0.25, a: 0.005, d: 0.18 }); },
     thud() { tone({ f: 70, f2: 30, peak: 0.8, d: 0.6 }); noiseHit({ type: 'lowpass', f: 500, f2: 120, peak: 0.6, d: 0.4 }); },
+    // il legno dell'arco che si carica: scricchiolii sempre più fitti e acuti
+    creak(len = 0.9) { for (let i = 0; i < 14; i++) { const k = i / 13; noiseHit({ at: len * Math.sqrt(k), type: 'bandpass', f: 380 + k * 900, q: 12, peak: 0.05 + k * 0.08, a: 0.004, d: 0.05, wet: false, rate: 0.6 }); } },
+    // vento che sale mentre si precipita
+    fall(len = 4) {
+      const t = ctx.currentTime;
+      const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true;
+      const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 0.8; fl.frequency.setValueAtTime(300, t); fl.frequency.exponentialRampToValueAtTime(1400, t + len);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      s.connect(fl); fl.connect(g); g.connect(bus(true)); s.start(t); s.stop(t + len + 0.05); nodes.push(s);
+    },
     gurgle() { for (let i = 0; i < 5; i++) noiseHit({ at: i * rnd(0.12, 0.2), type: 'bandpass', f: rnd(250, 500), q: 8, peak: 0.12, a: 0.02, d: 0.1, rate: 0.5 }); },
     stop() {
       const t = ctx.currentTime;
@@ -399,14 +410,15 @@ function makeBlood(scene, tex) {
 }
 
 // ---------- arena ----------
-function buildArena(scene, tex) {
+function buildArena(scene, tex, { cliff = false } = {}) {
+  const E = SCENES.CLIFF_X; // orlo del burrone, se c'è
   scene.background = new THREE.Color(0x14070a);
   scene.fog = new THREE.FogExp2(0x1c1214, 0.045);
   // cielo: cupola con sfumatura dal rosso all'orizzonte al nero
   const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vp; void main(){ vp=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 vp; void main(){ float h=clamp(vp.y,0.,1.); vec3 c=mix(vec3(.36,.13,.09),vec3(.02,.025,.05),pow(h,.4)); c+=vec3(.45,.2,.1)*pow(max(0.,1.-abs(vp.y-0.03)*9.),3.)*.6; gl_FragColor=vec4(c,1.); }',
+    fragmentShader: 'varying vec3 vp; void main(){ float h=clamp(vp.y,0.,1.); vec3 c=mix(vec3(.36,.13,.09),vec3(.02,.025,.05),pow(h,.4)); c+=vec3(.45,.2,.1)*pow(max(0.,1.-abs(vp.y-0.03)*9.),3.)*.6; c*=smoothstep(-.3,-.02,vp.y); gl_FragColor=vec4(c,1.); }',
   }));
   scene.add(sky);
   // ambiente riflesso (metallo delle armi, sangue lucido): il cielo stesso più due pannelli di luce
@@ -419,8 +431,39 @@ function buildArena(scene, tex) {
   }
   scene.environment = tex.env;
   scene.environmentIntensity = 0.6;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ map: tex.ground, roughness: 0.95, metalness: 0, color: 0xb89a84 }));
+  const groundMat = new THREE.MeshStandardMaterial({ map: tex.ground, roughness: 0.95, metalness: 0, color: 0xb89a84 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(cliff ? 70 : 140, 140), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  if (cliff) {
+    // il terreno finisce all'orlo: sotto c'è una parete di roccia che sprofonda nel buio
+    ground.position.x = E - 35;
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3a2e28, roughness: 1, flatShading: true, vertexColors: true, envMapIntensity: 0 }); // niente riflessi del cielo: la parete deve sparire nel buio
+    const wallGeo = (w, h, top = 0) => {
+      const g = new THREE.PlaneGeometry(w, h, 60, 40);
+      const p = g.attributes.position;
+      const col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        p.setZ(i, Math.sin(p.getX(i) * 1.7) * 0.25 + Math.sin(p.getY(i) * 2.3 + p.getX(i)) * 0.2 + Math.random() * 0.15);
+        // la roccia si spegne con la profondità: più giù è solo buio
+        const k = Math.pow(Math.max(0, 1 + (p.getY(i) + h / 2 - (h - top)) / 9), 1.6);
+        col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      return g;
+    };
+    const wall = new THREE.Mesh(wallGeo(140, 90), wallMat);
+    wall.rotation.y = Math.PI / 2; wall.position.set(E + 0.12, -45, 0); wall.receiveShadow = true; scene.add(wall);
+    const far = new THREE.Mesh(wallGeo(140, 95, 2.5), wallMat);
+    far.rotation.y = -Math.PI / 2; far.position.set(E + 16, -45 + 2.5, 0); scene.add(far);
+    const plateau = new THREE.Mesh(new THREE.PlaneGeometry(60, 140), groundMat);
+    plateau.rotation.x = -Math.PI / 2; plateau.position.set(E + 46, 2.5, 0); scene.add(plateau);
+    // il fondo: nero assoluto
+    const pit = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    pit.rotation.x = -Math.PI / 2; pit.position.y = -88; scene.add(pit);
+    // sassi sull'orlo
+    for (let i = 0; i < 18; i++) { const r = 0.05 + Math.random() * 0.18; const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), new THREE.MeshStandardMaterial({ color: 0x3a312c, roughness: 0.9, flatShading: true })); m.position.set(E - 0.15 - Math.random() * 0.6, r * 0.3, (Math.random() - 0.5) * 9); m.castShadow = true; scene.add(m); }
+  }
   // alberi spogli e rocce tutt'intorno, lasciando libera la striscia dove si combatte
   const bark = new THREE.MeshStandardMaterial({ color: 0x120a08, roughness: 1 });
   const rock = new THREE.MeshStandardMaterial({ color: 0x2b2522, roughness: 0.9, flatShading: true });
@@ -429,6 +472,7 @@ function buildArena(scene, tex) {
     const a = rand() * Math.PI * 2, d = 9 + rand() * 30;
     const x = Math.cos(a) * d, z = Math.sin(a) * d - 6;
     if (Math.abs(z) < 4 && Math.abs(x) < 14) continue;
+    if (cliff && x > E - 1 && x < E + 17) continue;
     const h = 4 + rand() * 6;
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, h, 6), bark); tr.position.set(x, h / 2, z); tr.rotation.z = (rand() - 0.5) * 0.2; tr.castShadow = true; scene.add(tr);
     for (let b = 0; b < 4; b++) { const bl = 1 + rand() * 1.8; const br = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.07, bl, 5), bark); br.position.set(x, h * (0.45 + rand() * 0.45), z); br.rotation.set(rand() - 0.5, rand() * 6, 0.7 + rand() * 0.6); br.translateY(bl / 2); scene.add(br); }
@@ -436,12 +480,13 @@ function buildArena(scene, tex) {
   for (let i = 0; i < 40; i++) {
     const x = (rand() - 0.5) * 40, z = (rand() - 0.5) * 30 - 3;
     if (Math.abs(z) < 2.2 && Math.abs(x) < 11) continue;
+    if (cliff && x > E - 0.6) continue;
     const r = 0.15 + rand() * 0.9;
     const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rock); m.position.set(x, r * 0.35, z); m.rotation.set(rand() * 3, rand() * 3, rand() * 3); m.scale.y = 0.6; m.castShadow = m.receiveShadow = true; scene.add(m);
   }
   // il Monolite all'orizzonte con la sua venatura rossa
   const mono = new THREE.Mesh(new THREE.BoxGeometry(3, 26, 3), new THREE.MeshStandardMaterial({ color: 0x050304, roughness: 0.4, metalness: 0.6 }));
-  mono.position.set(6, 13, -45); scene.add(mono);
+  mono.position.set(cliff ? 24 : 6, cliff ? 15.5 : 13, -45); scene.add(mono);
   const vein = new THREE.Mesh(new THREE.BoxGeometry(0.12, 26, 3.05), new THREE.MeshBasicMaterial({ color: 0xff2a10, fog: false }));
   vein.position.copy(mono.position); scene.add(vein);
   // cenere che fluttua
@@ -476,8 +521,9 @@ const GradeShader = {
       float red = smoothstep(1.5, 2.6, c.r / (max(c.g, c.b) + .015)) * smoothstep(.01, .06, c.r);
       c = mix(vec3(l), c, clamp(sat + red*.6, 0., 1.15));
       c = (c - .5) * 1.12 + .5;
+      c *= smoothstep(0., .012, l); // il nero vero (il fondo del burrone) resta nero anche dopo il tone mapping
       c *= 1. - dot(d, d) * 1.55;
-      c += (h(vUv*vec2(1600.,900.) + time) - .5) * .07;
+      c += (h(vUv*vec2(1600.,900.) + time) - .5) * (.012 + .09 * l); // grana più leggera nel buio: il nero resta nero
       c = mix(c, vec3(1., .12, .08), flash*.55);
       gl_FragColor = vec4(c, 1.);
     }`,
@@ -502,12 +548,106 @@ export function playBrutalCam(box, opts) {
   });
 }
 
-function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, audio, step, onFrame }, gltf, runId) {
+// ---------- arco: impugnatura, incocco, trazione fino al viso, rilascio ----------
+// L'arco è costruito con le punte in posizioni note, così la corda (due segmenti fino alla cocca)
+// segue davvero la mano che tende. Il braccio dell'arco e quello che tende sono guidati dalla cinematica inversa.
+function makeBowRig(K, wpn, scene, snd, at, { shot }) {
+  const { reach, arm, bone, wpos, rotWorld, stretch } = SCENES;
+  const V3 = THREE.Vector3;
+  const D = new V3(1, 0, 0); // direzione di tiro
+  const UP = new V3(0, 1, 0);
+  K.root.rotation.y = Math.PI / 2 + 0.7; // di fianco, spalla dell'arco verso il bersaglio
+  const bowG = new THREE.Group();
+  scene.add(bowG);
+  const L = 0.68, BACK = 0.16; // mezza lunghezza e curvatura dei flettenti (verso l'arciere = +Z locale)
+  const pts = [];
+  for (let i = 0; i <= 20; i++) { const y = -L + (2 * L * i) / 20; const k = Math.abs(y) / L; pts.push(new V3(0, y, BACK * k * k - (k > 0.9 ? (k - 0.9) * 0.4 : 0))); }
+  const wood = MAT.wood();
+  const limb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.012, 6), wood);
+  limb.castShadow = true; bowG.add(limb);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.13, 8), MAT.leather()); bowG.add(grip);
+  const strMat = new THREE.MeshBasicMaterial({ color: 0xd8ccb4 });
+  const strA = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 1, 4), strMat);
+  const strB = strA.clone();
+  scene.add(strA, strB);
+  const arrow = makeArrow(); arrow.visible = false; scene.add(arrow);
+  if (wpn) wpn.userData.blades = [wood];
+  const RA = arm(K, 'R'), LA = arm(K, 'L');
+  const neck = bone(K, 'DEF-neck'), head = bone(K, 'DEF-head');
+  const N0 = 0.72, N1 = 1.0, D0 = 1.05, D1 = 1.95; // incocco e trazione
+  let released = false;
+  at(D0, () => snd?.creak(D1 - D0));
+  at(N0 + 0.1, () => snd?.whoosh(0.15));
+  const pts3 = { nock: new V3(), G: new V3(), head: new V3(), top: new V3(), bottom: new V3() };
+  const tmp = new V3();
+  return {
+    pts: pts3,
+    release() { released = true; arrow.visible = false; },
+    arrowPos() { return arrow.position.clone(); },
+    post(t) {
+      const aimW = ease(seg(t, 0.35, 0.95));
+      rotWorld(neck, UP, -0.5 * aimW); // lo sguardo va al bersaglio
+      rotWorld(head, UP, -0.15 * aimW);
+      const sR = wpos(bone(K, 'DEF-upper_armR'));
+      const G = sR.clone().addScaledVector(D, 0.62).add(new V3(0, 0.02, -0.06));
+      const low = wpos(bone(K, 'DEF-hips')).add(new V3(0.2, 0.0, 0.28));
+      reach(RA, low.lerp(G, aimW), 1);
+      const hand = wpos(RA.eff);
+      const fdir = hand.clone().sub(wpos(RA.chain[1])).normalize();
+      bowG.position.copy(hand).addScaledVector(fdir, 0.06);
+      // orientamento: verticale (appena inclinato) col dorso verso il bersaglio; a riposo pende in basso
+      const up = new V3(0.55, -0.83, 0.1).lerp(new V3(0.04, 1, -0.12), aimW).normalize();
+      const z = D.clone().multiplyScalar(-1).addScaledVector(up, D.dot(up)).normalize();
+      const x = new V3().crossVectors(up, z).normalize();
+      bowG.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z));
+      // quanto è tesa la corda
+      const s = t - shot;
+      const draw = released ? 0 : ease(seg(t, D0, D1));
+      bowG.scale.set(1, 1 - 0.05 * draw, 1 + 0.85 * draw);
+      bowG.updateMatrixWorld(true);
+      const top = bowG.localToWorld(new V3(0, L, BACK - 0.04));
+      const bottom = bowG.localToWorld(new V3(0, -L, BACK - 0.04));
+      const rest = top.clone().add(bottom).multiplyScalar(0.5);
+      const hp = wpos(head);
+      const anchor = new V3(hp.x - 0.02, lerp(hp.y - 0.1, rest.y, 0.35), rest.z); // all'angolo della bocca
+      const fullDraw = rest.clone().sub(anchor).length();
+      let nock;
+      if (released) nock = rest.clone().addScaledVector(D, 0.035 * Math.sin(s * 70) * Math.exp(-s * 14)); // la corda vibra
+      else nock = rest.clone().addScaledVector(rest.clone().sub(anchor).normalize(), -fullDraw * draw);
+      // mano che tende: a riposo lungo il fianco, poi alla corda, poi indietro fino al viso
+      let w = 0, target = nock.clone().addScaledVector(D, -0.05).add(new V3(0, -0.02, 0));
+      if (!released) w = ease(seg(t, N0, N1));
+      else {
+        const back = anchor.clone().addScaledVector(D, -0.16).add(new V3(0, 0.05, 0.04));
+        target = anchor.clone().lerp(back, ease(seg(s, 0, 0.12)));
+        w = 1 - ease(seg(s, 0.9, 1.5));
+      }
+      if (t < N0 + 0.3 && !released) target = wpos(LA.eff).lerp(target, ease(seg(t, N0, N1)));
+      reach(LA, target, w);
+      stretch(strA, top, nock); stretch(strB, nock, bottom);
+      // la freccia incoccata
+      if (!released && t > N0 + 0.12) {
+        const dir = tmp.copy(G).sub(nock).normalize();
+        arrow.visible = true;
+        arrow.position.copy(nock).addScaledVector(dir, 0.37);
+        arrow.quaternion.setFromUnitVectors(new V3(0, 0, 1), dir);
+      }
+      pts3.nock.copy(nock); pts3.G.copy(G); pts3.head.copy(hp); pts3.top.copy(top); pts3.bottom.copy(bottom);
+    },
+  };
+}
+
+// biomi con strapiombi: lì l'uccisione a mani nude diventa una spinta nel burrone
+const CLIFF_PLACES = new Set(['picchi', 'canyon', 'ghiaccio']);
+const CUSTOM = new Set(['coltello', 'lancia', 'mani', 'dirupo']);
+
+function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, audio, step, onFrame, place, scene: forced, debug }, gltf, runId) {
   return new Promise((resolve) => {
     const S = getShared();
     const { renderer, tex } = S;
     const id = PLANS[weapon] ? weapon : 'mani';
     const P = PLANS[id];
+    const sceneId = forced || (id === 'mani' && CLIFF_PLACES.has(place) ? 'dirupo' : id);
     box.innerHTML = `<div class="bc-bar top"></div><div class="bc-bar bottom"></div><div class="bc-flash"></div>
       <div class="bc-title">L'uccisione più feroce</div><div class="bc-names"><b style="color:${killerColor}">${killer}</b><span>su</span><b style="color:${victimColor}">${victim}</b></div>`;
     if (title) box.querySelector('.bc-title').textContent = title;
@@ -519,7 +659,7 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, W() / H(), 0.05, 200);
-    const arena = buildArena(scene, tex);
+    const arena = buildArena(scene, tex, { cliff: sceneId === 'dirupo' });
     const blood = makeBlood(scene, tex);
     const snd = makeSound(audio);
 
@@ -541,12 +681,34 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
     V.root.rotation.y = -Math.PI / 2; // guarda verso -X
     const vx = 0.6;
     V.root.position.set(vx, 0, 0);
-    const wpn = id === 'mani' ? null : makeWeapon(id);
-    if (wpn) attachWeapon(K, wpn, gltf, id);
+    const wpn = id === 'mani' || sceneId === 'dirupo' ? null : makeWeapon(id);
+    if (wpn && id !== 'arco') attachWeapon(K, wpn, gltf, id);
 
+    // effetti condivisi con le scene: scossa, aberrazione, lampo, schizzi sull'obiettivo
+    const fx = {
+      shake: 0, aberr: 0, flash: 0,
+      lens(n = 6) {
+        for (let i = 0; i < n; i++) {
+          const d = document.createElement('div');
+          d.className = 'bc-splat';
+          const sz = rnd(4, 16);
+          d.style.cssText = `left:${rnd(-5, 95)}%;top:${rnd(-5, 80)}%;width:${sz}vmin;height:${sz * rnd(0.7, 1.3)}vmin;animation-delay:${rnd(0, 0.15)}s;--rot:${rnd(0, 360)}deg`;
+          box.appendChild(d);
+        }
+      },
+    };
     // ---- costruzione della sequenza in tempo-scena ----
     const cues = [];
     const at = (t, fn) => cues.push({ t, fn });
+    const out = { cam: new THREE.Vector3(), look: new THREE.Vector3() };
+    if (debug?.expose) window.__bcScene = scene; // solo per le prove
+    const C = CUSTOM.has(sceneId)
+      ? SCENES[sceneId]({ K, V, at, blood, snd, fx, wpn, scene, box })
+      : generic();
+    cues.sort((a, b) => a.t - b.t);
+
+    // ---- coreografia generica: corsa e colpi, oppure tiro a distanza ----
+    function generic() {
     let kx0, kx1, runA, runB, H0; // posizione e tempi della corsa, istante del colpo mortale
     const woundBone = P.wound;
     let projectile = null;
@@ -576,11 +738,11 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
       V.play('Walk_Loop', { speed: 0.6 });
       V.root.rotation.y = 0; // la vittima cammina di lato, ignara
       at(1.2, () => { V.play('Idle_Loop', { fade: 0.4 }); });
-      const shot = 2.15;
+      const shot = P.ranged === 'arrow' ? 2.6 : 2.15;
       const flight = P.ranged === 'arrow' ? 0.42 : 0.5;
       if (P.ranged === 'arrow') {
         at(0.4, () => K.play('Pistol_Aim_Neutral', { fade: 0.5 }));
-        at(shot, () => { K.play('Pistol_Shoot', { loop: false, fade: 0.05 }); launch(); snd?.twang(); });
+        at(shot, () => { launch(); snd?.twang(); fx.shake = Math.max(fx.shake, 0.15); });
       } else {
         at(0.4, () => K.play('Sword_Idle', { fade: 0.4 }));
         at(shot - 0.42, () => { K.play('Sword_Attack', { loop: false, fade: 0.1 }); snd?.whoosh(0.4); });
@@ -592,7 +754,8 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
       at(H0, () => hitFx(strikes[0]));
       function launch() {
         projectile = P.ranged === 'arrow' ? makeArrow() : new THREE.Mesh(new THREE.DodecahedronGeometry(0.045, 1), new THREE.MeshStandardMaterial({ color: 0x6b625a, roughness: 0.9, flatShading: true }));
-        const from = K.world('hand'); from.y = Math.max(from.y, 1.3);
+        const from = bow ? bow.arrowPos() : K.world('hand');
+        if (bow) bow.release(); else from.y = Math.max(from.y, 1.3);
         projectile.userData = { from, t0: shot, t1: H0 };
         scene.add(projectile);
         snd?.flyby(flight / 0.3);
@@ -600,9 +763,10 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
       }
     }
     const END = H0 + 4.4;
+    const bow = id === 'arco' ? makeBowRig(K, wpn, scene, snd, at, { shot: H0 - 0.42 }) : null;
 
     // ---- impatto: sangue, reazione, rallentatore, suono ----
-    let shake = 0, wound = null, pulses = 0, aberr = 0, flash = 0;
+    let wound = null, pulses = 0;
     const kdir = new THREE.Vector3(1, 0, 0); // dal killer alla vittima
     function hitFx(st) {
       const p = V.world(woundBone === 'head' ? 'head' : woundBone === 'neck' ? 'neck' : 'spine');
@@ -611,9 +775,9 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
       const dir = kdir.clone().add(new THREE.Vector3(0, 0.25, rnd(-0.4, 0.4)));
       blood.burst(p, dir, { n: big ? 280 : 70, speed: big ? 4.5 : 3, spread: big ? 0.45 : 0.35, size: big ? 0.008 : 0.006, mistN: big ? 120 : 35 });
       blood.burst(p, kdir.clone().multiplyScalar(-1).add(new THREE.Vector3(0, 0.6, 0)), { n: big ? 120 : 25, speed: 2.5, spread: 0.5, size: 0.006, mistN: big ? 50 : 10 });
-      shake = big ? 1 : 0.45;
-      aberr = big ? 1 : 0.4;
-      flash = big ? 1 : 0.35;
+      fx.shake = big ? 1 : 0.45;
+      fx.aberr = big ? 1 : 0.4;
+      fx.flash = big ? 1 : 0.35;
       snd?.impact(big ? 1.1 : 0.6);
       snd?.squirt(0.05);
       // l'arma si sporca
@@ -637,7 +801,7 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
     }
     at(H0 - 0.12, () => snd?.slow());
     at(H0 + 0.28, () => V.play('Death01', { loop: false, fade: 0.15, from: 0.45, speed: 1.05 }));
-    at(H0 + 1.12, () => { snd?.thud(); shake = Math.max(shake, 0.35); const p = V.world('spine'); blood.burst(new THREE.Vector3(p.x, 0.1, p.z), new THREE.Vector3(0, 1, 0), { n: 30, speed: 1.4, spread: 0.8, size: 0.009, mistN: 10 }); snd?.splash(0.05); });
+    at(H0 + 1.12, () => { snd?.thud(); fx.shake = Math.max(fx.shake, 0.35); const p = V.world('spine'); blood.burst(new THREE.Vector3(p.x, 0.1, p.z), new THREE.Vector3(0, 1, 0), { n: 30, speed: 1.4, spread: 0.8, size: 0.009, mistN: 10 }); snd?.splash(0.05); });
     at(H0 + 1.15, () => { const p = V.world(woundBone === 'spine' ? 'spine' : 'neck'); blood.pool(p.x, p.z, 1.9); snd?.gurgle(); });
     at(H0 + 1.5, () => { K.play(wpn ? 'Sword_Idle' : 'Idle_Loop', { fade: 0.5 }); });
     at(H0 + 1.7, () => box.classList.add('named'));
@@ -651,7 +815,6 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
     });
     // battito cardiaco che accelera prima del colpo
     for (let t = 0.2, gap = 0.75; t < H0 - 0.2; t += gap, gap = Math.max(0.42, gap * 0.9)) at(t, () => snd?.heart());
-    cues.sort((a, b) => a.t - b.t);
 
     // ---- velocità del tempo: rallentatore attorno al colpo mortale ----
     const speedAt = (t) => {
@@ -687,6 +850,17 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
         }
       } else {
         const sh = H0 - (P.ranged === 'arrow' ? 0.42 : 0.5);
+        if (bow) {
+          const b = bow.pts;
+          if (t < 0.95) { cam.set(kpos.x - 1.5, 1.55, 3.2 - t * 0.4); look.set(kpos.x + 3, 1.2, 0); return 42; } // l'arciere di tre quarti
+          if (t < 1.95) { // primo piano: la mano incocca e tende la corda fino al viso
+            const m = b.nock.clone().lerp(b.G, 0.45);
+            cam.set(m.x - 0.05, m.y + 0.18, m.z + 1.75 - seg(t, 0.95, 1.95) * 0.35); look.copy(m); return 34;
+          }
+          if (t < sh) { // sopra la spalla, lungo la freccia, verso il bersaglio
+            cam.set(b.head.x - 0.95, b.head.y + 0.22, b.head.z + 0.5); look.set(b.head.x + 7, b.head.y - 0.25, 0); return 30;
+          }
+        }
         if (t < 1.3) { cam.set(kpos.x - 1.4, 1.6, 3.4 - t * 0.4); look.set(kpos.x + 4, 1.2, 0); return 42; } // tiratore di tre quarti
         if (t < sh) { // primo piano basso sul tiratore che prende la mira
           cam.set(kpos.x + 1.4, 1.1, 1.0); look.set(kpos.x, 1.45, 0); return 32;
@@ -709,10 +883,40 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
       cam.set(c.x - 1.2 + k * 0.6, 1.5 + k * 1.0, c.z + 3.6 - k * 0.9); look.set(P.ranged ? c.x : lerp(c.x, kpos.x, 0.4), 0.4, c.z);
       return 38;
     }
+    // corsa, proiettile in volo e spinta all'indietro dopo il colpo mortale
+    function pre(t, dt) {
+      if (!P.ranged) {
+        const k = seg(t, runA, runB);
+        K.root.position.x = lerp(kx0, kx1, k < 1 ? k * (0.85 + 0.15 * k) : 1);
+        if (k > 0 && k < 1) { stepPhase += dt / 0.335; if (stepPhase >= 1) { stepPhase -= 1; snd?.step(); } }
+      }
+      if (t > H0) V.root.position.x = vx + 0.28 * ease(seg(t, H0, H0 + 0.6));
+      if (projectile && projectile.parent === scene && !projectile.userData.drop) {
+        const u = projectile.userData;
+        const k = seg(t, u.t0, u.t1);
+        const to = V.world('spine').add(new THREE.Vector3(-0.08, P.ranged === 'stone' ? 0.45 : 0.02, 0));
+        const prev = projectile.position.clone();
+        projectile.position.lerpVectors(u.from, to, k);
+        projectile.position.y += Math.sin(k * Math.PI) * (P.ranged === 'stone' ? 0.35 : 0.12);
+        if (P.ranged === 'arrow' && k > 0) projectile.lookAt(projectile.position.clone().add(projectile.position.clone().sub(prev).normalize()));
+        else projectile.rotation.x += dt * 20;
+      } else if (projectile?.userData.drop) { projectile.position.y = Math.max(0.04, projectile.position.y - dt * 3); }
+    }
+    let stepPhase = 0;
+    return {
+      END, speedAt, pre,
+      post: bow ? (t) => bow.post(t) : null,
+      focus: new THREE.Vector3(vx, 1, 0),
+      shotAt(t, o) { const f = shotAt(t); o.cam.copy(cam); o.look.copy(look); return f; },
+    };
+    }
 
     // ---- ciclo ----
-    let t = 0, last = performance.now(), done = false, ci = 0, stepPhase = 0;
+    let t = 0, last = performance.now(), done = false, ci = 0;
     const tmpLook = new THREE.Vector3();
+    const poseBones = [];
+    for (const ch of [K, V]) ch.root.traverse((o) => { if (o.isBone) poseBones.push(o); });
+    const poseSaved = poseBones.map((b) => b.quaternion.clone());
     const finish = () => {
       if (done) return; done = true;
       snd?.stop();
@@ -731,61 +935,49 @@ function run3d(box, { killer, victim, weapon, killerColor, victimColor, title, a
     const frame = (now) => {
       if (done || box.dataset.run !== runId) { if (!done) finish(); return; }
       const real = step || Math.min(0.05, (now - last) / 1000); last = now;
-      const sp = speedAt(t);
+      const sp = C.speedAt(t);
       const dt = real * sp;
       t += dt;
       while (ci < cues.length && cues[ci].t <= t) cues[ci++].fn();
-      // corsa
-      if (!P.ranged) {
-        const k = seg(t, runA, runB);
-        K.root.position.x = lerp(kx0, kx1, k < 1 ? k * (0.85 + 0.15 * k) : 1);
-        if (k > 0 && k < 1) { stepPhase += dt / 0.335; if (stepPhase >= 1) { stepPhase -= 1; snd?.step(); } }
-      }
-      // spinta all'indietro dopo il colpo mortale
-      if (t > H0) V.root.position.x = vx + 0.28 * ease(seg(t, H0, H0 + 0.6));
-      // proiettile in volo
-      if (projectile && projectile.parent === scene && !projectile.userData.drop) {
-        const u = projectile.userData;
-        const k = seg(t, u.t0, u.t1);
-        const to = V.world('spine').add(new THREE.Vector3(-0.08, P.ranged === 'stone' ? 0.45 : 0.02, 0));
-        const prev = projectile.position.clone();
-        projectile.position.lerpVectors(u.from, to, k);
-        projectile.position.y += Math.sin(k * Math.PI) * (P.ranged === 'stone' ? 0.35 : 0.12);
-        if (P.ranged === 'arrow' && k > 0) projectile.lookAt(projectile.position.clone().add(projectile.position.clone().sub(prev).normalize()));
-        else projectile.rotation.x += dt * 20;
-      } else if (projectile?.userData.drop) { projectile.position.y = Math.max(0.04, projectile.position.y - dt * 3); }
+      C.pre?.(t, dt);
+      // le pose costruite sopra l'animazione vanno tolte prima di aggiornarla: il mixer riscrive
+      // un osso solo quando il suo valore cambia, quindi su una posa ferma le correzioni si sommerebbero
+      for (let i = 0; i < poseBones.length; i++) poseBones[i].quaternion.copy(poseSaved[i]);
       K.mixer.update(dt); V.mixer.update(dt);
+      for (let i = 0; i < poseBones.length; i++) poseSaved[i].copy(poseBones[i].quaternion);
       scene.updateMatrixWorld();
+      if (!debug?.noPost) C.post?.(t, dt); // pose costruite sopra l'animazione (mani, testa, arco)
       blood.update(dt);
       // cenere e torcia
       const ap = arena.ash.geometry.attributes.position;
       for (let i = 0; i < ap.count; i++) { let y = ap.getY(i) - dt * 0.15; if (y < 0) y = 6; ap.setY(i, y); ap.setX(i, ap.getX(i) + Math.sin(t + i) * dt * 0.05); }
       ap.needsUpdate = true;
       arena.torch.intensity = 4.5 + Math.sin(now * 0.013) * 0.8 + Math.random() * 1;
-      arena.rim.target.position.set(vx - 0.5, 1, 0);
-      arena.moon.target.position.set(vx - 1, 0, 0);
+      arena.rim.target.position.set(C.focus.x - 0.5, 1, 0);
+      arena.moon.target.position.set(C.focus.x - 1, 0, 0);
       // camera con mano libera e scossa
-      const fov = shotAt(t);
+      let fov = C.shotAt(t, out);
+      if (debug?.cam) { out.cam.set(...debug.cam); out.look.set(...debug.look); fov = debug.fov || 40; } // solo per le prove
       camera.fov = fov; camera.updateProjectionMatrix();
       const hand = 0.012;
-      camera.position.copy(cam).add(new THREE.Vector3(Math.sin(now * 0.0011) * hand, Math.sin(now * 0.0017) * hand, Math.sin(now * 0.0013) * hand));
-      tmpLook.copy(look);
-      if (shake > 0.001) {
-        const a = shake * shake * 0.09;
+      camera.position.copy(out.cam).add(new THREE.Vector3(Math.sin(now * 0.0011) * hand, Math.sin(now * 0.0017) * hand, Math.sin(now * 0.0013) * hand));
+      tmpLook.copy(out.look);
+      if (fx.shake > 0.001) {
+        const a = fx.shake * fx.shake * 0.09;
         camera.position.add(new THREE.Vector3(rnd(-a, a), rnd(-a, a), rnd(-a, a)));
         tmpLook.add(new THREE.Vector3(rnd(-a, a), rnd(-a, a), 0));
-        shake = Math.max(0, shake - real * 1.8);
+        fx.shake = Math.max(0, fx.shake - real * 1.8);
       }
       camera.lookAt(tmpLook);
-      aberr = Math.max(0, aberr - real * 1.2);
-      flash = Math.max(0, flash - real * 5);
-      flashEl.style.opacity = String(flash * 0.6);
+      fx.aberr = Math.max(0, fx.aberr - real * 1.2);
+      fx.flash = Math.max(0, fx.flash - real * 5);
+      flashEl.style.opacity = String(fx.flash * 0.6);
       grade.uniforms.time.value = now * 0.001 % 100;
-      grade.uniforms.aberr.value = aberr + (sp < 0.5 ? 0.35 : 0);
-      grade.uniforms.flash.value = flash * 0.4;
+      grade.uniforms.aberr.value = fx.aberr + (sp < 0.5 ? 0.35 : 0);
+      grade.uniforms.flash.value = fx.flash * 0.4;
       grade.uniforms.sat.value = sp < 0.5 ? 0.45 : 0.7;
       composer.render(real);
-      if (t >= END) { finish(); return; }
+      if (t >= C.END) { finish(); return; }
       if (onFrame) Promise.resolve(onFrame(t)).then(() => requestAnimationFrame(frame)); // solo per le prove
       else requestAnimationFrame(frame);
     };

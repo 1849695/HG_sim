@@ -938,7 +938,7 @@ export class Game {
       const k = this.byId(brutalest.cause.killer);
       const v = this.byId(brutalest.deaths[0]);
       const e = this.ev(`L'uccisione più feroce: [[${k.id}]] su [[${v.id}]].`, { ids: [k.id, v.id], kind: 'brutal', important: true, victim: v.id });
-      e.cam = { killer: k.id, victim: v.id, weapon: brutalest.cause.weapon || 'mani' }; // lo schermo la mostra come un breve filmato
+      e.cam = { killer: k.id, victim: v.id, weapon: brutalest.cause.weapon || 'mani', zone: v.zone }; // lo schermo la mostra come un breve filmato
     }
 
     // suspense: la prima volta che restano 5 tributi o meno
