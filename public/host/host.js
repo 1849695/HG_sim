@@ -615,6 +615,15 @@ function updateRecap(s) {
     : '<span class="muted">Nessun telefono collegato: premi Continua per andare avanti.</span>';
 }
 
+// vai alla fine della partita: due passaggi (pulsante, poi conferma), niente finestre del browser
+$('#btn-end').onclick = () => { $('#endgame').hidden = false; };
+$('#end-no').onclick = () => { $('#endgame').hidden = true; };
+$('#end-yes').onclick = async () => {
+  $('#endgame').hidden = true;
+  const r = await send('host:end-game');
+  if (r?.ok) location.reload(); // riparte dalla schermata del vincitore, interrompendo racconto e filmati
+};
+
 $('#btn-skip').onclick = () => {
   if (player.summaryDone) { player.summaryDone(); return; }
   if (player.running) {

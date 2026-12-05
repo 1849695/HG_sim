@@ -184,6 +184,7 @@ io.on('connection', (socket) => {
     if (game.narration && game.narration.id === id) game.narrationDone();
   }));
   // resoconto aperto sullo schermo: i telefoni mostrano il pulsante PRONTO
+  socket.on('host:end-game', hostOnly(() => { if (!game.endNow()) throw new Error('Nessuna partita in corso.'); }));
   socket.on('host:recap', hostOnly((id) => game.openRecap(id)));
   socket.on('host:new-game', hostOnly(() => {
     // tiene i giocatori veri collegati, azzera tutto il resto

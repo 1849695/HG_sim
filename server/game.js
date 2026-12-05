@@ -1243,6 +1243,18 @@ export class Game {
     this.beginAction();
   }
 
+  // pulsante "vai alla fine": il resto della partita si decide subito con le scelte automatiche
+  endNow() {
+    if (this.phase === 'lobby' || this.phase === 'ended') return false;
+    for (let guard = 0; this.phase !== 'ended' && guard < 500; guard++) {
+      if (this.phase === 'action') this.endAction();
+      else if (this.phase === 'clash') this.endClash();
+      else if (this.phase === 'narration') this.narrationDone();
+    }
+    this.touch();
+    return this.phase === 'ended';
+  }
+
   // chiamato periodicamente dal server
   tick() {
     if (!this.timerEnd || this.now() < this.timerEnd) return;
