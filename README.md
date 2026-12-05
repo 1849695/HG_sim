@@ -127,7 +127,7 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 4. Guardate la **cronaca** sullo schermo grande: possono capitare eventi naturali o attacchi di ibridi. Il tuo telefono ti dice che sei morto solo quando lo annuncia il narratore. L'uccisione più feroce della fase si vede in un filmato 3D a schermo intero, al rallentatore e con sangue (tocca lo schermo per saltarlo). A fine fase la **kill cam** mostra i caduti uno alla volta.
 5. Alla fine di ogni fase compare il **resoconto** con tutto quello che è successo: rileggetelo con calma e premete **Continua** (o Invio) quando siete pronti.
 
-Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi (o al Giorno 4) scatta il **richiamo finale** al Monolite, e la notte del Giorno 5 resta per forza un solo vincitore. Se vieni eliminato hai 2 eventi naturali e 2 ibridi da scatenare dal telefono, uno per turno, scegliendo nella stessa finestra dei tributi ancora in vita.
+Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi (o al Giorno 4) scatta il **richiamo finale** al Monolite: tutte le altre zone diventano rosse e la mappa si stringe sul Monolite. La notte del Giorno 5 resta per forza un solo vincitore. Se vieni eliminato hai 2 eventi naturali e 2 ibridi da scatenare dal telefono, uno per turno, scegliendo nella stessa finestra dei tributi ancora in vita (ma non durante il richiamo finale).
 
 Nella lobby puoi scegliere anche la **difficoltà** (facile, normale, difficile: quanto soffrono i giocatori veri) e quanti **eventi** dell'arena capitano (bassi, medi, alti).
 

@@ -215,6 +215,7 @@ function renderArena(prevPhase) {
   document.body.classList.toggle('night', s.time === 'notte');
   map.setNight(s.time === 'notte');
   map.setZones({ closed: s.closed, closing: s.closing });
+  map.focusMonolith(!!s.finalCall);
   const aliveSet = new Set(s.tributes.filter((t) => t.alive).map((t) => t.id));
   map.render(s.tributes, { zoneOf: (t) => t.zone, aliveSet, opening: s.bloodbath && s.phase !== 'narration' });
   // fuori dal racconto le posizioni restano segrete: sulla mappa si vedono solo i segni dei caduti
@@ -372,6 +373,7 @@ async function playNarration(n) {
   document.body.dataset.phase = 'narration';
   document.body.classList.toggle('night', n.time === 'notte');
   map.setNight(n.time === 'notte');
+  map.focusMonolith(!!state.finalCall);
   map.setTokensVisible(true);
   if (n.day === 1 && n.time === 'giorno') map.clearMarkers();
   map.highlight([]);

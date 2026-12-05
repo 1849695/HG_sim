@@ -197,6 +197,25 @@ export class ArenaMap {
     }
   }
 
+  // inquadratura: tutta l'arena oppure solo il cerchio del Monolite (richiamo finale), con passaggio morbido
+  focusMonolith(on) {
+    const target = on ? [C - 175, C - 175, 350, 350] : [0, 0, 1000, 1000];
+    if (this.focused === on) return;
+    this.focused = on;
+    this.svg.classList.toggle('focus-mono', on);
+    const from = (this.svg.getAttribute('viewBox') || '0 0 1000 1000').split(' ').map(Number);
+    const t0 = performance.now();
+    const dur = 1800;
+    cancelAnimationFrame(this.zoomRaf);
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      this.svg.setAttribute('viewBox', from.map((v, i) => (v + (target[i] - v) * e).toFixed(2)).join(' '));
+      if (k < 1) this.zoomRaf = requestAnimationFrame(step);
+    };
+    this.zoomRaf = requestAnimationFrame(step);
+  }
+
   setNight(isNight) {
     this.svg.classList.toggle('is-night', isNight);
   }

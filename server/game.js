@@ -316,6 +316,8 @@ export class Game {
     if (!this.finalCall && (this.aliveCount() <= FINAL_CALL_ALIVE || this.day >= FINAL_CALL_DAY)) {
       this.finalCall = true;
       this.closing = [];
+      // tutta l'arena si sigilla: resta aperto solo il cerchio del Monolite
+      for (const z of ZONES) if (z.id !== 'centro') this.closed.add(z.id);
     }
     // turno di spostamento, poi turno di azione (tranne bagno di sangue e richiamo finale)
     this.step = this.isBloodbath() || this.finalCall ? 'act' : 'move';
@@ -393,16 +395,10 @@ export class Game {
   }
 
   // caduti che votano nel turno di azione: giocatori veri eliminati con ancora eventi a disposizione
+  // (nel richiamo finale i caduti non possono più scatenare eventi)
   deadVoters() {
-    if (this.phase !== 'action' || this.step !== 'act' || this.isBloodbath()) return [];
-    const list = this.humans().filter((t) => !t.alive && !this.hiddenDeath(t) && (t.summons.natura + t.summons.ibrido) > 0);
-    // nel richiamo finale un solo evento per turno: il primo caduto che lo sceglie chiude la votazione degli altri
-    if (this.finalTaken()) return list.filter((t) => this.summonChoices.has(t.id));
-    return list;
-  }
-
-  finalTaken() {
-    return this.finalCall && [...this.summonChoices.values()].some(Boolean);
+    if (this.phase !== 'action' || this.step !== 'act' || this.isBloodbath() || this.finalCall) return [];
+    return this.humans().filter((t) => !t.alive && !this.hiddenDeath(t) && (t.summons.natura + t.summons.ibrido) > 0);
   }
 
   // chi deve ancora decidere perché il turno possa chiudersi prima del timer
@@ -646,14 +642,14 @@ export class Game {
     // eventi dell'arena: casuali, ma se entro il Giorno 2 non ne è capitato nessuno ne arriva uno di sicuro
     const forceHazard = this.hazards === 0 && this.day >= 2;
     if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < this.hazardChance(this.day === 1 ? HAZARD_CHANCE.first : HAZARD_CHANCE.later))) this.hazard();
-    // nel richiamo finale l'arena si stringe attorno al Monolite (solo se nessun caduto ha scelto un evento)
-    if (this.finalCall && !this.summonQueue.length && this.r() < this.hazardChance(HAZARD_CHANCE.final)) this.hazard('centro');
-    // eventi scelti dai giocatori eliminati (nel richiamo finale colpiscono il Monolite, dove sono tutti)
-    if (!this.isBloodbath()) {
+    // nel richiamo finale l'arena si stringe attorno al Monolite
+    if (this.finalCall && this.r() < this.hazardChance(HAZARD_CHANCE.final)) this.hazard('centro');
+    // eventi scelti dai giocatori eliminati (mai nel richiamo finale)
+    if (!this.isBloodbath() && !this.finalCall) {
       for (const s of this.summonQueue) {
         const from = this.byId(s.from);
         this.ev(N.line(rng, 'summon', from), { ids: [from.id], kind: 'hazard', important: true });
-        this.hazard(this.finalCall ? 'centro' : s.zone, s.key);
+        this.hazard(s.zone, s.key);
       }
       this.summonQueue = [];
     }
@@ -1216,7 +1212,6 @@ export class Game {
   summon(fromId, zone, key) {
     const from = this.byId(fromId);
     if (!from || !this.deadVoters().includes(from) || this.summonChoices.has(fromId)) return false;
-    if (key && this.finalTaken()) return false;
     if (!key) { this.summonChoices.set(fromId, null); this.touch(); this.checkAllChosen(); return true; }
     const kind = N.HAZARDS[key]?.kind;
     if (!kind || !from.summons[kind] || !ZONE_BY_ID[zone] || zone === 'centro' || this.closed.has(zone)) return false;
@@ -1331,7 +1326,6 @@ export class Game {
       summon: !t.alive && !hidden && this.phase !== 'ended'
         ? {
           open: this.deadVoters().includes(t) && !this.summonChoices.has(t.id),
-          finalTaken: this.finalTaken() && !this.summonChoices.get(t.id),
           finalCall: this.finalCall,
           chosen: this.summonChoices?.has(t.id) ? (() => { const s = this.summonChoices.get(t.id); return s ? { title: N.HAZARDS[s.key].title, zone: ZONE_BY_ID[s.zone].name } : { none: true }; })() : null,
           total: this.eventLevel().tokens, // eventi per tipo concessi a ogni eliminato
