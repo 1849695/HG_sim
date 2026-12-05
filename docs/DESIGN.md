@@ -69,7 +69,7 @@ Combattimento: Forza×2 + Agilità + arma + salute/25 + alleati vicini + dado. L
 
 - Dal Giorno 2, ogni giorno **3 zone vengono sigillate al tramonto** (prima l'anello esterno). Sono annunciate durante la fase decisionale, così i giocatori possono allontanarsi. Chi resta dentro subisce il gas e viene spinto fuori.
 - **Eventi dell'arena** (35% il Giorno 1, 55% poi, e almeno uno garantito entro il Giorno 2). Chi non riesce a scappare può morire sul colpo (30% per la natura, 40% per gli ibridi) o resta ferito gravemente. Tipi: naturali (nebbia acida, frana, tempesta di fulmini, incendio, piena, gelo) o **ibridi**, creature originali dell'arena (Lupi di Cenere, Sciame di Rame, Corvi Falce, Serpi di Nebbia).
-- **Uccisione più brutale**: in ogni fase l'uccisione più schiacciante riceve una descrizione dedicata, cruda ma non splatter.
+- **Uccisione più feroce**: in ogni fase l'uccisione più schiacciante non viene raccontata a parole ma mostrata in un breve filmato a schermo intero (`public/host/brutalcam.js`): due sagome animate su canvas, rallentatore sul colpo, sangue stilizzato e caduta, con una coreografia diversa per arma. Tutto disegnato dal codice, nessun video esterno.
 - **Richiamo finale**: quando restano 6 tributi o al più tardi all'alba del Giorno 4, tutti vengono portati al Monolite, le alleanze si spezzano e gli scontri diventano quasi certi. In ogni fase del richiamo l'arena può colpire il Monolite con un evento.
 - **Ultima notte**: se alla notte del Giorno 5 resta più di un tributo, si combatte finché ne resta uno solo.
 - Vince l'ultimo in vita. Una partita dura **al massimo 5 giorni (10 fasi)**: con turni da 2 minuti, circa 35-45 minuti.
@@ -87,7 +87,7 @@ L'immagine viene ritagliata quadrata sul telefono (320×320, JPEG) e tenuta in m
 
 Un giocatore vero eliminato resta coinvolto, ogni giorno, in due modi:
 
-- **Vendetta dei caduti**: ha in tutto **2 eventi naturali e 2 ibridi** per la partita. Nel turno di azione, nella stessa finestra dei vivi, sceglie sul telefono una zona aperta e un evento da scatenare (uno solo per turno), oppure nessuno. Il turno si chiude prima del timer solo quando hanno deciso anche i caduti con eventi rimasti. La cronaca dice chi l'ha voluto; l'evento può ferire o uccidere chi si trova lì. Nel richiamo finale colpisce il Monolite.
+- **Vendetta dei caduti**: ha in tutto **2 eventi naturali e 2 ibridi** per la partita. Nel turno di azione, nella stessa finestra dei vivi, sceglie sul telefono una zona aperta e un evento da scatenare (uno solo per turno), oppure nessuno. Il turno si chiude prima del timer solo quando hanno deciso anche i caduti con eventi rimasti. La cronaca dice chi l'ha voluto; l'evento può ferire o uccidere chi si trova lì. Nel richiamo finale colpisce il Monolite e vale **un solo evento per turno**: il primo caduto che lo sceglie chiude la scelta per gli altri, e in quel turno non c'è l'evento casuale dell'arena.
 - **Sponsor**: una volta al giorno manda un regalo (kit medico, razioni, arma) a un tributo vivo. Arriva all'inizio del turno successivo con un drone e compare nella cronaca.
 
 ## 8. Schermo principale (estetica)

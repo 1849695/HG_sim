@@ -4,6 +4,7 @@ import { ArenaMap } from './map.js';
 import { Music } from './music.js';
 import { Narrator, spoken, phaseRecap } from './narrator.js';
 import { animFor, causeText, animLayer } from './killcam.js';
+import { playBrutalCam } from './brutalcam.js';
 
 const socket = io();
 let info = null; // dati statici (settori, zone...)
@@ -398,6 +399,12 @@ async function playNarration(n) {
     }
     // da questo momento i telefoni di chi muore qui lo scoprono (insieme al racconto)
     socket.emit('host:narration-progress', { id: n.id, index: i });
+    if (e.kind === 'brutal' && e.cam) {
+      // l'uccisione più feroce non si racconta a parole: si vede
+      applyEvent(e, sealed, true);
+      await showBrutalCam(e.cam);
+      continue;
+    }
     applyEvent(e, sealed, false);
     draw();
     showEvent(e);
@@ -416,6 +423,21 @@ async function playNarration(n) {
   socket.emit('host:narration-done', n.id);
   // se il server è già passato oltre, ridisegna
   if (state.phase === 'ended') { document.body.dataset.phase = 'ended'; renderEnded(); }
+}
+
+// filmato a schermo intero dell'uccisione più feroce
+async function showBrutalCam(cam) {
+  const k = byId(cam.killer);
+  const v = byId(cam.victim);
+  if (!k || !v) return;
+  const col = (t) => (t.isHuman ? t.color : '#9aa0aa');
+  document.body.classList.add('kc-on');
+  music.duck(true);
+  const hit = setTimeout(boom, (cam.weapon === 'arco' || cam.weapon === 'fionda' ? 2900 : 2750));
+  await playBrutalCam($('#brutalcam'), { killer: esc(fullName(k)), victim: esc(fullName(v)), weapon: cam.weapon, killerColor: col(k), victimColor: col(v) });
+  clearTimeout(hit);
+  music.duck(false);
+  document.body.classList.remove('kc-on');
 }
 
 function applyEvent(e, sealed, silent) {

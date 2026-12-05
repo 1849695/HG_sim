@@ -371,7 +371,14 @@ export class Game {
   // caduti che votano nel turno di azione: giocatori veri eliminati con ancora eventi a disposizione
   deadVoters() {
     if (this.phase !== 'action' || this.step !== 'act' || this.isBloodbath()) return [];
-    return this.humans().filter((t) => !t.alive && !this.hiddenDeath(t) && (t.summons.natura + t.summons.ibrido) > 0);
+    const list = this.humans().filter((t) => !t.alive && !this.hiddenDeath(t) && (t.summons.natura + t.summons.ibrido) > 0);
+    // nel richiamo finale un solo evento per turno: il primo caduto che lo sceglie chiude la votazione degli altri
+    if (this.finalTaken()) return list.filter((t) => this.summonChoices.has(t.id));
+    return list;
+  }
+
+  finalTaken() {
+    return this.finalCall && [...this.summonChoices.values()].some(Boolean);
   }
 
   // chi deve ancora decidere perché il turno possa chiudersi prima del timer
@@ -614,8 +621,8 @@ export class Game {
     // eventi dell'arena: casuali, ma se entro il Giorno 2 non ne è capitato nessuno ne arriva uno di sicuro
     const forceHazard = this.hazards === 0 && this.day >= 2;
     if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < (this.day === 1 ? HAZARD_CHANCE.first : HAZARD_CHANCE.later))) this.hazard();
-    // nel richiamo finale l'arena si stringe attorno al Monolite
-    if (this.finalCall && this.r() < HAZARD_CHANCE.final) this.hazard('centro');
+    // nel richiamo finale l'arena si stringe attorno al Monolite (solo se nessun caduto ha scelto un evento)
+    if (this.finalCall && !this.summonQueue.length && this.r() < HAZARD_CHANCE.final) this.hazard('centro');
     // eventi scelti dai giocatori eliminati (nel richiamo finale colpiscono il Monolite, dove sono tutti)
     if (!this.isBloodbath()) {
       for (const s of this.summonQueue) {
@@ -903,7 +910,8 @@ export class Game {
     if (brutalest) {
       const k = this.byId(brutalest.cause.killer);
       const v = this.byId(brutalest.deaths[0]);
-      this.ev(N.brutalLine(rng, brutalest.cause.weapon, k, v), { ids: [k.id, v.id], kind: 'brutal', important: true, victim: v.id });
+      const e = this.ev(`L'uccisione più feroce: [[${k.id}]] su [[${v.id}]].`, { ids: [k.id, v.id], kind: 'brutal', important: true, victim: v.id });
+      e.cam = { killer: k.id, victim: v.id, weapon: brutalest.cause.weapon || 'mani' }; // lo schermo la mostra come un breve filmato
     }
 
     // suspense: la prima volta che restano 5 tributi o meno
@@ -1183,6 +1191,7 @@ export class Game {
   summon(fromId, zone, key) {
     const from = this.byId(fromId);
     if (!from || !this.deadVoters().includes(from) || this.summonChoices.has(fromId)) return false;
+    if (key && this.finalTaken()) return false;
     if (!key) { this.summonChoices.set(fromId, null); this.touch(); this.checkAllChosen(); return true; }
     const kind = N.HAZARDS[key]?.kind;
     if (!kind || !from.summons[kind] || !ZONE_BY_ID[zone] || zone === 'centro' || this.closed.has(zone)) return false;
@@ -1297,6 +1306,8 @@ export class Game {
       summon: !t.alive && !hidden && this.phase !== 'ended'
         ? {
           open: this.deadVoters().includes(t) && !this.summonChoices.has(t.id),
+          finalTaken: this.finalTaken() && !this.summonChoices.get(t.id),
+          finalCall: this.finalCall,
           chosen: this.summonChoices?.has(t.id) ? (() => { const s = this.summonChoices.get(t.id); return s ? { title: N.HAZARDS[s.key].title, zone: ZONE_BY_ID[s.zone].name } : { none: true }; })() : null,
           left: (() => { const l = { ...t.summons }; const s = this.summonChoices?.get(t.id); if (s) l[s.kind]--; return l; })(), // già scalato l'evento scelto in questo turno
           events: N.HAZARD_KEYS.map((k) => ({ key: k, title: N.HAZARDS[k].title, kind: N.HAZARDS[k].kind })),

@@ -324,7 +324,9 @@ function renderSummon(v) {
     return;
   }
   if (!sm.open) {
-    box.innerHTML = `${head}${tokens}<p class="muted small">Hai in tutto 2 eventi naturali e 2 ibridi. Potrai sceglierne uno nel turno di azione, insieme ai tributi ancora in vita.</p>`;
+    box.innerHTML = sm.finalTaken
+      ? `${head}${tokens}<p class="muted small">Nel richiamo finale l'arena accetta un solo evento per turno, e un altro caduto l'ha già scelto. Riprova al prossimo turno.</p>`
+      : `${head}${tokens}<p class="muted small">Hai in tutto 2 eventi naturali e 2 ibridi. Potrai sceglierne uno nel turno di azione, insieme ai tributi ancora in vita.</p>`;
     return;
   }
   const closed = v.map?.closed || [];
@@ -337,7 +339,7 @@ function renderSummon(v) {
   const chips = (kind) => (left[kind] > 0
     ? sm.events.filter((e) => e.kind === kind).map((e) => `<button class="chip ${e.key === summonKey ? 'sel' : ''}" data-hz="${e.key}">${HAZARD_ICON[e.key] || '✦'} ${esc(e.title)}</button>`).join('')
     : '<span class="muted small">Esauriti</span>');
-  box.innerHTML = `${head}<p class="muted small">Tocca a te, insieme ai tributi: scegli una zona e un evento da scatenare. Uno solo per turno.</p>${tokens}
+  box.innerHTML = `${head}<p class="muted small">Tocca a te, insieme ai tributi: scegli una zona e un evento da scatenare. Uno solo per turno.${sm.finalCall ? ' <b>Richiamo finale:</b> colpirà il Monolite, e vale solo il primo caduto che sceglie.' : ''}</p>${tokens}
     <div class="map-box">${miniMap(info.zones, { closed, closing: v.map?.closing || [], selectable: summonOpen, selected: summonZone })}</div>
     <div class="zone-chips">${open.map((z) => `<button class="chip ${z.id === summonZone ? 'sel' : ''}" data-zone="${z.id}">${esc(z.name)}</button>`).join('')}</div>
     <h3 class="sm-h">La natura</h3><div class="zone-chips">${chips('natura')}</div>

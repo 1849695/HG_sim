@@ -451,3 +451,14 @@ body.kc-on .stage, body.kc-on .hud { visibility: hidden; }
 body.suspense .stage { filter: saturate(.55) brightness(.75); transition: filter 1.2s; }
 @keyframes heartbeat { 0%, 100% { box-shadow: 0 0 0 rgba(226,83,59,0); } 15% { box-shadow: 0 0 34px rgba(226,83,59,.55); } 30% { box-shadow: 0 0 6px rgba(226,83,59,.2); } 45% { box-shadow: 0 0 26px rgba(226,83,59,.45); } }
 .chips .chip.ghost { opacity: .75; font-style: italic; }
+
+/* filmato dell'uccisione più feroce */
+.brutalcam { position: fixed; inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; }
+.brutalcam.show { opacity: 1; pointer-events: auto; cursor: pointer; }
+.brutalcam canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.brutalcam .bc-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; z-index: 2; }
+.brutalcam .bc-bar.top { top: 0; } .brutalcam .bc-bar.bottom { bottom: 0; }
+.brutalcam .bc-title { position: absolute; top: 2.6vh; left: 0; right: 0; z-index: 3; text-align: center; font-family: var(--serif); letter-spacing: .4em; text-transform: uppercase; color: #ff6a52; font-size: 1.15rem; }
+.brutalcam .bc-names { position: absolute; bottom: 2.4vh; left: 0; right: 0; z-index: 3; display: flex; gap: .7em; justify-content: center; align-items: baseline; font-family: var(--serif); font-size: 1.9rem; opacity: 0; transform: translateY(8px); transition: opacity .6s, transform .6s; }
+.brutalcam .bc-names span { font-size: 1rem; color: #b9a99a; letter-spacing: .2em; text-transform: uppercase; }
+.brutalcam.named .bc-names { opacity: 1; transform: none; }
