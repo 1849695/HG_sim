@@ -226,6 +226,7 @@ io.on('connection', (socket) => {
   socket.on('player:stats', asPlayer((id, stats) => {
     if (!game.setStats(id, stats || {})) throw new Error('Distribuzione non valida.');
   }));
+  socket.on('player:sponsor-skip', asPlayer((id) => { if (!game.sponsorSkip(id)) throw new Error('Non puoi farlo adesso.'); }));
   socket.on('player:recap-ready', asPlayer((id) => { game.recapReady(id); }));
   socket.on('player:choose', asPlayer((id, c) => {
     if (!game.submitAction(id, c)) throw new Error('Scelta non valida.');

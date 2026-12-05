@@ -16,6 +16,7 @@ const FINAL_CALL_ALIVE = 6; // richiamo finale quando restano così pochi tribut
 const FINAL_CALL_DAY = 4; // …o al più tardi all'alba del Giorno 4
 const HAZARD_CHANCE = { first: 0.35, later: 0.55, final: 0.5 }; // probabilità di un evento casuale per fase
 const SUMMON_TOKENS = { natura: 2, ibrido: 2 }; // eventi a disposizione di ogni giocatore eliminato (con eventi "medi")
+const SUMMON_LAST_DAY = 3; // i caduti scatenano eventi fino alla notte di questo giorno, anche sul Monolite
 const SUSPENSE_ALIVE = 5; // da qui il racconto rallenta e alza la tensione
 const LAST_DAY = 5; // alla notte del Giorno 5 resta per forza un solo vincitore
 
@@ -308,6 +309,7 @@ export class Game {
     this.phase = 'action';
     this.choices = new Map();
     this.summonChoices = new Map(); // scelte dei caduti in questo turno
+    this.sponsorDecided = new Set(); // caduti che hanno già deciso il regalo di questo turno
     this.pending = null;
     // annuncio delle zone che si sigilleranno al tramonto
     this.closing = [];
@@ -403,8 +405,22 @@ export class Game {
   // caduti che votano nel turno di azione: giocatori veri eliminati con ancora eventi a disposizione
   // (nel richiamo finale i caduti non possono più scatenare eventi)
   deadVoters() {
-    if (this.phase !== 'action' || this.step !== 'act' || this.isBloodbath() || this.finalCall) return [];
-    return this.humans().filter((t) => !t.alive && !this.hiddenDeath(t) && (t.summons.natura + t.summons.ibrido) > 0);
+    return this.humans().filter((t) => this.needsSummon(t) || this.needsSponsor(t));
+  }
+
+  // i caduti scatenano eventi fino alla notte del Giorno 3 (anche sul Monolite); dal Giorno 4 più nulla
+  summonOpen() { return this.phase === 'action' && this.step === 'act' && !this.isBloodbath() && this.day <= SUMMON_LAST_DAY; }
+  needsSummon(t) {
+    return this.summonOpen() && t.isHuman && !t.alive && !this.hiddenDeath(t) && (t.summons.natura + t.summons.ibrido) > 0;
+  }
+
+  // gli sponsor scelgono il regalo all'inizio del turno (primo passo della fase decisionale),
+  // così arriva prima delle azioni di quel turno
+  sponsorOpen() {
+    return this.phase === 'action' && (this.step === 'move' || this.finalCall) && this.alive().length > 1;
+  }
+  needsSponsor(t) {
+    return this.sponsorOpen() && t.isHuman && !t.alive && !this.hiddenDeath(t) && t.lastGiftDay < this.day;
   }
 
   // chi deve ancora decidere perché il turno possa chiudersi prima del timer
@@ -413,7 +429,8 @@ export class Game {
   }
 
   hasDecided(t) {
-    return t.alive ? this.choices.has(t.id) : this.summonChoices.has(t.id);
+    if (t.alive) return this.choices.has(t.id);
+    return (!this.needsSummon(t) || this.summonChoices.has(t.id)) && (!this.needsSponsor(t) || this.sponsorDecided?.has(t.id));
   }
 
   checkAllChosen() {
@@ -651,8 +668,8 @@ export class Game {
     if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < this.hazardChance(this.day === 1 ? HAZARD_CHANCE.first : HAZARD_CHANCE.later))) this.hazard();
     // nel richiamo finale l'arena si stringe attorno al Monolite
     if (this.finalCall && this.r() < this.hazardChance(HAZARD_CHANCE.final)) this.hazard('centro');
-    // eventi scelti dai giocatori eliminati (mai nel richiamo finale)
-    if (!this.isBloodbath() && !this.finalCall) {
+    // eventi scelti dai giocatori eliminati (fino al Giorno 3, anche nel richiamo finale)
+    if (!this.isBloodbath()) {
       for (const s of this.summonQueue) {
         const from = this.byId(s.from);
         this.ev(N.line(rng, 'summon', from), { ids: [from.id], kind: 'hazard', important: true });
@@ -939,7 +956,8 @@ export class Game {
       const k = this.byId(brutalest.cause.killer);
       const v = this.byId(brutalest.deaths[0]);
       const e = this.ev(`L'uccisione più feroce: [[${k.id}]] su [[${v.id}]].`, { ids: [k.id, v.id], kind: 'brutal', important: true, victim: v.id });
-      e.cam = { killer: k.id, victim: v.id, weapon: brutalest.cause.weapon || 'mani', zone: v.zone }; // lo schermo la mostra come un breve filmato
+      const weapon = brutalest.cause.weapon || 'mani';
+      e.cam = { killer: k.id, victim: v.id, weapon, zone: v.zone, scene: this.pickCamScene(weapon, v.zone) }; // lo schermo la mostra come un breve filmato
     }
 
     // suspense: la prima volta che restano 5 tributi o meno
@@ -1233,16 +1251,43 @@ export class Game {
     else if (this.phase === 'narration') this.narrationDone();
   }
 
+  // scena del filmato: non per forza l'arma che si aveva in mano (si può finire a pugni o con
+  // una spinta nel burrone), e mai la stessa due volte di fila
+  pickCamScene(weapon, zone) {
+    const cliff = ['picchi', 'canyon', 'ghiaccio'].includes(ZONE_BY_ID[zone]?.biome);
+    const opts = [];
+    if (weapon !== 'mani') opts.push([weapon, 3]);
+    opts.push(['mani', weapon === 'mani' ? 3 : 1.2]);
+    opts.push(['dirupo', cliff ? 3 : 0.8]);
+    for (const o of opts) if (o[0] === this.lastCamScene) o[1] *= 0.15;
+    let r = this.r() * opts.reduce((a, o) => a + o[1], 0);
+    const pick = opts.find((o) => (r -= o[1]) < 0)?.[0] || opts[0][0];
+    this.lastCamScene = pick;
+    return pick;
+  }
+
   // ---------- sponsor (tributi eliminati) ----------
   sponsor(fromId, toId, gift) {
     const from = this.byId(fromId);
     const to = this.byId(toId);
     if (!from || from.alive || !from.isHuman || !to || !to.alive) return false;
     if (!['kit', 'razioni', 'arma'].includes(gift)) return false;
-    if (from.lastGiftDay >= this.day || this.phase === 'ended' || this.phase === 'lobby') return false;
+    if (!this.needsSponsor(from)) return false;
     from.lastGiftDay = this.day;
     this.sponsorQueue.push({ from: fromId, to: toId, gift });
+    this.sponsorDecided.add(fromId);
     this.touch();
+    this.checkAllChosen();
+    return true;
+  }
+
+  // lo sponsor rinuncia al regalo in questo turno (potrà mandarlo all'inizio del prossimo)
+  sponsorSkip(fromId) {
+    const from = this.byId(fromId);
+    if (!from || !this.needsSponsor(from) || this.sponsorDecided.has(fromId)) return false;
+    this.sponsorDecided.add(fromId);
+    this.touch();
+    this.checkAllChosen();
     return true;
   }
 
@@ -1250,10 +1295,10 @@ export class Game {
   // Ha in tutto 2 eventi naturali e 2 ibridi, e ne usa al massimo uno per turno.
   summon(fromId, zone, key) {
     const from = this.byId(fromId);
-    if (!from || !this.deadVoters().includes(from) || this.summonChoices.has(fromId)) return false;
+    if (!from || !this.needsSummon(from) || this.summonChoices.has(fromId)) return false;
     if (!key) { this.summonChoices.set(fromId, null); this.touch(); this.checkAllChosen(); return true; }
     const kind = N.HAZARDS[key]?.kind;
-    if (!kind || !from.summons[kind] || !ZONE_BY_ID[zone] || zone === 'centro' || this.closed.has(zone)) return false;
+    if (!kind || !from.summons[kind] || !ZONE_BY_ID[zone] || this.closed.has(zone)) return false;
     this.summonChoices.set(fromId, { zone, key, kind });
     this.touch();
     this.checkAllChosen();
@@ -1361,12 +1406,13 @@ export class Game {
       waitingClash: this.phase === 'clash' && !clash,
       report: (this.reports.get(id) || []).filter((r) => r.i <= seen).map((r) => this.resolveNames(r.text)),
       sponsor: !t.alive && !hidden && this.phase !== 'ended'
-        ? { canGift: t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${fullName(x)}`, sector: x.sector, hp: this.shown(x, 'hp'), color: x.color })) }
+        ? { canGift: t.lastGiftDay < this.day, open: this.needsSponsor(t) && !this.sponsorDecided?.has(t.id), skipped: this.sponsorOpen() && !!this.sponsorDecided?.has(t.id) && t.lastGiftDay < this.day, targets: this.alive().map((x) => ({ avatar: this.publicTribute(x).avatar, id: x.id, name: `${fullName(x)}`, sector: x.sector, hp: this.shown(x, 'hp'), color: x.color })) }
         : null,
       summon: !t.alive && !hidden && this.phase !== 'ended'
         ? {
-          open: this.deadVoters().includes(t) && !this.summonChoices.has(t.id),
+          open: this.needsSummon(t) && !this.summonChoices.has(t.id),
           finalCall: this.finalCall,
+          over: this.day > SUMMON_LAST_DAY, // dal Giorno 4 i caduti non scatenano più eventi
           chosen: this.summonChoices?.has(t.id) ? (() => { const s = this.summonChoices.get(t.id); return s ? { title: N.HAZARDS[s.key].title, zone: ZONE_BY_ID[s.zone].name } : { none: true }; })() : null,
           total: this.eventLevel().tokens, // eventi per tipo concessi a ogni eliminato
           left: (() => { const l = { ...t.summons }; const s = this.summonChoices?.get(t.id); if (s) l[s.kind]--; return l; })(), // già scalato l'evento scelto in questo turno

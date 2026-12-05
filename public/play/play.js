@@ -321,11 +321,16 @@ function renderDead() {
     $('#d-sponsor').innerHTML = '<h2>Sponsor</h2><p class="muted">Hai già mandato il tuo regalo oggi. Domani potrai aiutare ancora qualcuno.</p>';
     return;
   }
+  if (!sp.open) {
+    $('#d-sponsor').innerHTML = `<h2>Sponsor</h2><p class="muted">${sp.skipped ? 'Nessun regalo in questo turno.' : 'Una volta al giorno puoi mandare un regalo a un tributo ancora in vita.'} Si sceglie all'inizio del turno, insieme ai tributi.</p>`;
+    return;
+  }
   if (sponsorTarget && !sp.targets.find((t) => t.id === sponsorTarget)) sponsorTarget = null;
-  $('#d-sponsor').innerHTML = `<h2>Diventa sponsor</h2><p class="muted small">Una volta al giorno puoi inviare un regalo a un tributo ancora in vita.</p>
+  $('#d-sponsor').innerHTML = `<h2>Diventa sponsor</h2><p class="muted small">Tocca a te, insieme ai tributi: manda un regalo a chi è ancora in vita (uno al giorno). Arriva prima delle azioni di questo turno.</p>
     <div class="sponsor-list">${sp.targets.map((t) => `<div class="sp ${sponsorTarget === t.id ? 'sel' : ''}" data-sp="${t.id}"><span class="d ${t.avatar ? 'has-img' : ''}" style="${t.color ? `background-color:${t.color};` : ''}${t.avatar ? `background-image:url('${esc(t.avatar)}')` : ''}">${t.avatar ? '' : esc(t.name[0])}</span>
       <span>${esc(t.name)}</span><span class="hp">S${t.sector} · ${t.hp}♥</span></div>`).join('')}</div>
-    ${sponsorTarget ? `<div class="gifts"><button class="gift" data-gift="kit">Kit medico</button><button class="gift" data-gift="razioni">Razioni</button><button class="gift" data-gift="arma">Arma</button></div>` : ''}`;
+    ${sponsorTarget ? `<div class="gifts"><button class="gift" data-gift="kit">Kit medico</button><button class="gift" data-gift="razioni">Razioni</button><button class="gift" data-gift="arma">Arma</button></div>` : ''}
+    <button class="btn" id="sponsor-skip">Nessun regalo questo turno</button>`;
 }
 // i caduti scatenano un evento dell'arena: una volta al giorno, zona e tipo a scelta
 const HAZARD_ICON = { nebbia: '🌫', frana: '🪨', tempesta: '⚡', incendio: '🔥', piena: '🌊', gelo: '❄', branco: '🐺', vespe: '🐝', corvi: '🐦‍⬛', serpi: '🐍' };
@@ -343,13 +348,13 @@ function renderSummon(v) {
     return;
   }
   if (!sm.open) {
-    box.innerHTML = sm.finalCall
-      ? `${head}${tokens}<p class="muted small">È il richiamo finale: tutti sono al Monolite e i caduti non possono più scatenare eventi. Ora puoi solo guardare… e aiutare come sponsor.</p>`
+    box.innerHTML = sm.over
+      ? `${head}${tokens}<p class="muted small">Dal Giorno 4 i caduti non possono più scatenare eventi. Ora puoi solo guardare… e aiutare come sponsor.</p>`
       : `${head}${tokens}<p class="muted small">Hai in tutto ${sm.total ?? 2} ${(sm.total ?? 2) === 1 ? 'evento naturale' : 'eventi naturali'} e ${sm.total ?? 2} ${(sm.total ?? 2) === 1 ? 'ibrido' : 'ibridi'}. Potrai sceglierne uno nel turno di azione, insieme ai tributi ancora in vita.</p>`;
     return;
   }
   const closed = v.map?.closed || [];
-  const open = info.zones.filter((z) => z.id !== 'centro' && !closed.includes(z.id));
+  const open = info.zones.filter((z) => !closed.includes(z.id)); // anche il Monolite
   summonOpen = open.map((z) => z.id);
   if (summonZone && !summonOpen.includes(summonZone)) summonZone = null;
   if (summonKey && !sm.events.find((e) => e.key === summonKey && left[e.kind] > 0)) summonKey = null;
@@ -381,10 +386,11 @@ $('#d-summon').addEventListener('click', async (e) => {
 $('#d-sponsor').addEventListener('click', async (e) => {
   const s = e.target.closest('[data-sp]');
   const g = e.target.closest('[data-gift]');
+  if (e.target.closest('#sponsor-skip')) { sponsorTarget = null; send('player:sponsor-skip'); return; }
   if (s) { sponsorTarget = s.dataset.sp; renderDead(); }
   if (g && sponsorTarget) {
     const r = await send('player:sponsor', { to: sponsorTarget, gift: g.dataset.gift });
-    if (r.ok) { toast('Regalo inviato: arriverà nel prossimo turno.'); sponsorTarget = null; }
+    if (r.ok) { toast('Regalo inviato: arriva in questo turno.'); sponsorTarget = null; }
   }
 });
 

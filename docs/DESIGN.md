@@ -88,7 +88,9 @@ L'immagine viene ritagliata quadrata sul telefono (320×320, JPEG) e tenuta in m
 
 Un giocatore vero eliminato resta coinvolto, ogni giorno, in due modi:
 
-- **Vendetta dei caduti**: ha in tutto **2 eventi naturali e 2 ibridi** per la partita (1 e 1 con eventi bassi, 3 e 3 con eventi alti). Nel turno di azione, nella stessa finestra dei vivi, sceglie sul telefono una zona aperta e un evento da scatenare (uno solo per turno), oppure nessuno. Il turno si chiude prima del timer solo quando hanno deciso anche i caduti con eventi rimasti. La cronaca dice chi l'ha voluto; l'evento può ferire o uccidere chi si trova lì. Nel **richiamo finale** i caduti non possono più scatenare eventi: restano solo gli sponsor.
+- **Vendetta dei caduti**: ha in tutto **2 eventi naturali e 2 ibridi** per la partita (1 e 1 con eventi bassi, 3 e 3 con eventi alti). Nel turno di azione, nella stessa finestra dei vivi, sceglie sul telefono una zona aperta (anche il Monolite) e un evento da scatenare (uno solo per turno), oppure nessuno. Il turno si chiude prima del timer solo quando hanno deciso anche i caduti con eventi rimasti. La cronaca dice chi l'ha voluto; l'evento può ferire o uccidere chi si trova lì. Si può fino alla notte del **Giorno 3** (`SUMMON_LAST_DAY`), anche durante il richiamo finale; dal Giorno 4 i caduti non scatenano più eventi e restano solo gli sponsor.
+- **Sponsor**: il regalo (kit, razioni, arma; uno al giorno) si sceglie all'inizio del turno, nel primo passo della fase decisionale insieme ai vivi (oppure "Nessun regalo questo turno"), e arriva prima delle azioni di quel turno. Il turno si chiude prima del timer solo quando hanno deciso anche gli sponsor.
+- **Scena del filmato**: il server la sceglie in `pickCamScene` e non è per forza l'arma usata: si può finire a pugni o con una spinta nel burrone (più probabile tra picchi, canyon e ghiacci), mai la stessa scena due volte di fila.
 - **Sponsor**: una volta al giorno manda un regalo (kit medico, razioni, arma) a un tributo vivo. Arriva all'inizio del turno successivo con un drone e compare nella cronaca.
 
 ## 8. Schermo principale (estetica)
