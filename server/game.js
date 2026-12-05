@@ -318,6 +318,11 @@ export class Game {
       this.closing = [];
       // tutta l'arena si sigilla: resta aperto solo il cerchio del Monolite
       for (const z of ZONES) if (z.id !== 'centro') this.closed.add(z.id);
+      // tutti i superstiti sono subito dentro il cerchio del Monolite, senza eccezioni:
+      // le scelte di questo turno (attaccare, nascondersi) riguardano già solo chi è lì.
+      // La zona di partenza resta per animare sulla mappa la marcia verso il centro.
+      this.finalFrom = {};
+      for (const t of this.alive()) { this.finalFrom[t.id] = t.zone; t.zone = 'centro'; }
     }
     // turno di spostamento, poi turno di azione (tranne bagno di sangue e richiamo finale)
     this.step = this.isBloodbath() || this.finalCall ? 'act' : 'move';
@@ -421,7 +426,7 @@ export class Game {
   // apre il racconto della fase: introduzione, richiamo finale, regali degli sponsor
   startPending() {
     const rng = this.rng;
-    const startZones = Object.fromEntries(this.tributes.map((t) => [t.id, t.zone]));
+    const startZones = Object.fromEntries(this.tributes.map((t) => [t.id, (!this.finalAnnounced && this.finalFrom?.[t.id]) || t.zone]));
     const startAlive = this.tributes.filter((t) => t.alive).map((t) => t.id);
     this.pending = { events: [], encounters: [], startZones, startAlive, hunters: new Set(), hiders: new Set(), foundSomeone: new Set() };
     const alive = this.alive();
@@ -441,6 +446,7 @@ export class Game {
       alive.forEach((t) => { t.allies = []; });
       const moves = {};
       for (const t of alive) Object.assign(moves, this.moveTo(t, 'centro'));
+      this.finalFrom = null;
       this.ev('Gli ultimi tributi si ritrovano faccia a faccia ai piedi del Monolite.', { ids: alive.map((t) => t.id), moves, kind: 'phase', important: true });
     }
     for (const g of this.sponsorQueue) {
