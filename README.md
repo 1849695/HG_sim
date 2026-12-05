@@ -124,7 +124,7 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 1. **Primo turno**: sulla mappa del telefono vedi solo dove sei. Resta dove sei oppure tocca una zona vicina (o il suo nome) per spostarti.
 2. **Secondo turno**: vedi chi c'è nella tua zona. Interagisci con l'ambiente (cerca risorse, riposa e nasconditi) oppure scegli **una** persona e decidi se **attaccarla** o **proporle un'alleanza**. Il primo giorno decidi invece se correre al Monolite, arraffare qualcosa ai margini o fuggire subito.
 3. Se qualcuno ti attacca puoi **rispondere** o **fuggire**; se ti propone un'alleanza puoi accettare, rifiutare o tradire.
-4. Guardate la **cronaca** sullo schermo grande: possono capitare eventi naturali o attacchi di ibridi. Il tuo telefono ti dice che sei morto solo quando lo annuncia il narratore. A fine fase la **kill cam** mostra i caduti uno alla volta.
+4. Guardate la **cronaca** sullo schermo grande: possono capitare eventi naturali o attacchi di ibridi. Il tuo telefono ti dice che sei morto solo quando lo annuncia il narratore. L'uccisione più feroce della fase si vede in un filmato 3D a schermo intero, al rallentatore e con sangue (tocca lo schermo per saltarlo). A fine fase la **kill cam** mostra i caduti uno alla volta.
 5. Alla fine di ogni fase compare il **resoconto** con tutto quello che è successo: rileggetelo con calma e premete **Continua** (o Invio) quando siete pronti.
 
 Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi (o al Giorno 4) scatta il **richiamo finale** al Monolite, e la notte del Giorno 5 resta per forza un solo vincitore. Se vieni eliminato hai 2 eventi naturali e 2 ibridi da scatenare dal telefono, uno per turno, scegliendo nella stessa finestra dei tributi ancora in vita.
@@ -154,6 +154,7 @@ Codice: MIT, vedi [LICENSE](LICENSE).
 
 - **Musica ed effetti sonori**: generati in tempo reale dal browser (Web Audio), nessun file audio esterno.
 - **Voce narrante**: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), voci italiane "im_nicola" e "if_sara", e [Piper](https://github.com/rhasspy/piper) tramite [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), voce italiana "paola" dal dataset [Voice-Dataset-Italian](https://huggingface.co/datasets/paolapersico1/Voice-Dataset-Italian); in alternativa la sintesi vocale del browser (Web Speech API).
+- **Figure 3D**: manichino della [Universal Animation Library](https://quaternius.com) di Quaternius (CC0), animato con [three.js](https://threejs.org) (MIT); armi, arena, sangue e suono del filmato sono generati dal codice.
 - **Font**: Cinzel e Inter (SIL Open Font License), tramite Fontsource.
 - **Avatar illustrati** generati con [DiceBear](https://www.dicebear.com) (MIT). Stili e autori:
   - Avventura: "Adventurer" di Lisa Wischofsky, CC BY 4.0

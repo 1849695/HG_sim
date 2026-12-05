@@ -49,6 +49,7 @@ function lanAddress() {
 
 const app = express();
 app.use('/fonts', express.static(path.join(ROOT, 'node_modules/@fontsource')));
+app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules/three'))); // 3D per il filmato dell'uccisione più feroce
 app.use(express.static(path.join(ROOT, 'public')));
 
 // voce narrante generata dal server: Piper (gratis, offline) o Fish Audio (facoltativi)

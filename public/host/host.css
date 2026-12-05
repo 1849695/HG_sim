@@ -462,3 +462,4 @@ body.suspense .stage { filter: saturate(.55) brightness(.75); transition: filter
 .brutalcam .bc-names { position: absolute; bottom: 2.4vh; left: 0; right: 0; z-index: 3; display: flex; gap: .7em; justify-content: center; align-items: baseline; font-family: var(--serif); font-size: 1.9rem; opacity: 0; transform: translateY(8px); transition: opacity .6s, transform .6s; }
 .brutalcam .bc-names span { font-size: 1rem; color: #b9a99a; letter-spacing: .2em; text-transform: uppercase; }
 .brutalcam.named .bc-names { opacity: 1; transform: none; }
+.brutalcam .bc-flash { position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle, rgba(255,60,40,.9), rgba(120,0,0,.95)); opacity: 0; pointer-events: none; mix-blend-mode: screen; }

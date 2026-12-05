@@ -4,7 +4,6 @@ import { ArenaMap } from './map.js';
 import { Music } from './music.js';
 import { Narrator, spoken, phaseRecap } from './narrator.js';
 import { animFor, causeText, animLayer } from './killcam.js';
-import { playBrutalCam } from './brutalcam.js';
 
 const socket = io();
 let info = null; // dati statici (settori, zone...)
@@ -425,7 +424,11 @@ async function playNarration(n) {
   if (state.phase === 'ended') { document.body.dataset.phase = 'ended'; renderEnded(); }
 }
 
-// filmato a schermo intero dell'uccisione più feroce
+// filmato a schermo intero dell'uccisione più feroce: la versione 3D si carica a parte,
+// così se three.js mancasse il resto dello schermo funziona lo stesso (ripiego 2D)
+const brutalCam = () => import('./brutalcam.js').catch(() => import('./brutalcam2d.js'));
+setTimeout(() => brutalCam().then((m) => m.preloadBrutalCam?.()), 3000);
+
 async function showBrutalCam(cam) {
   const k = byId(cam.killer);
   const v = byId(cam.victim);
@@ -433,9 +436,9 @@ async function showBrutalCam(cam) {
   const col = (t) => (t.isHuman ? t.color : '#9aa0aa');
   document.body.classList.add('kc-on');
   music.duck(true);
-  const hit = setTimeout(boom, (cam.weapon === 'arco' || cam.weapon === 'fionda' ? 2900 : 2750));
-  await playBrutalCam($('#brutalcam'), { killer: esc(fullName(k)), victim: esc(fullName(v)), weapon: cam.weapon, killerColor: col(k), victimColor: col(v) });
-  clearTimeout(hit);
+  // il filmato 3D ha il suo sonoro sintetizzato (colpi, ossa, sangue): gli passiamo il contesto audio
+  const { playBrutalCam } = await brutalCam();
+  await playBrutalCam($('#brutalcam'), { killer: esc(fullName(k)), victim: esc(fullName(v)), weapon: cam.weapon, killerColor: col(k), victimColor: col(v), audio: audio.on ? ac() : null });
   music.duck(false);
   document.body.classList.remove('kc-on');
 }

@@ -9,7 +9,7 @@ Il design completo è in [docs/DESIGN.md](docs/DESIGN.md). Leggilo prima di camb
 - **Lingua**: interfaccia, testi di gioco, commenti e documentazione in **italiano**.
 - **Contenuti originali**: niente nomi, luoghi, frasi o marchi di libri/film esistenti. Il centro dell'arena è "il Monolite", la nazione è Velaria, le regioni sono "Settori".
 - **Testi neutri rispetto al genere**: i giocatori inseriscono il proprio nome, quindi le frasi in `server/narrative.js` non devono usare participi o pronomi che presuppongono il genere (es. "viene colpito" → "i detriti travolgono {A}").
-- **Semplicità di installazione**: deve bastare `npm install && npm start`. Niente build, niente database, niente servizi esterni, niente CDN (i font sono serviti da `node_modules/@fontsource`, gli avatar sono generati dal server con `@dicebear`).
+- **Semplicità di installazione**: deve bastare `npm install && npm start`. Niente build, niente database, niente servizi esterni, niente CDN (i font sono serviti da `node_modules/@fontsource`, three.js da `node_modules/three` sulla rotta `/vendor/three` con una import map nella pagina host, gli avatar sono generati dal server con `@dicebear`).
 - **Audio**: niente file musicali con licenze incerte; la musica è generata in `public/host/music.js`; la voce narrante usa la sintesi vocale del browser (`public/host/narrator.js`) oppure una voce generata dal server in `server/tts.js`: voce locale gratuita e offline, Kokoro "Nicola" o Piper "Paola" (`npm run voce [nicola|sara|paola|riccardo]`, cartella `voices/` con `scelta.txt`, `sherpa-onnx-node` fissato alla 1.13.8) o Fish Audio se c'è `FISH_API_KEY` nel file `.env` (sempre facoltativi, mai obbligatori), quindi le frasi del racconto devono suonare bene anche lette ad alta voce.
 - Lo **schermo principale** è la vetrina del gioco: ogni modifica visiva va verificata con uno screenshot a 1600×900 e su un telefono 390×844.
 
@@ -37,7 +37,7 @@ server/
   data.js       settori, zone e adiacenze, armi, colori, nomi casuali
   tts.js        voce generata dal server: Kokoro/Piper offline o Fish Audio (lettura di .env, cache, rotta /api/tts)
 public/
-  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js, killcam.js, brutalcam.js)
+  host/         schermo principale (index.html, host.css, host.js, map.js, terrain.js, music.js, narrator.js, killcam.js, brutalcam.js in 3D con three.js, brutalcam2d.js di ripiego, models/ con il manichino CC0)
   play/         pagina telefono (index.html, play.css, play.js, minimap.js)
   shared/       font e utilità comuni
 scripts/simulate.js
