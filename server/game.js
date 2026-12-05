@@ -15,7 +15,7 @@ const CLOSURES_PER_DAY = 3; // zone sigillate ogni giorno dal Giorno 2
 const FINAL_CALL_ALIVE = 6; // richiamo finale quando restano così pochi tributi…
 const FINAL_CALL_DAY = 4; // …o al più tardi all'alba del Giorno 4
 const HAZARD_CHANCE = { first: 0.35, later: 0.55, final: 0.5 }; // probabilità di un evento casuale per fase
-const SUMMON_TOKENS = { natura: 2, ibrido: 2 }; // eventi a disposizione di ogni giocatore eliminato
+const SUMMON_TOKENS = { natura: 2, ibrido: 2 }; // eventi a disposizione di ogni giocatore eliminato (con eventi "medi")
 const SUSPENSE_ALIVE = 5; // da qui il racconto rallenta e alza la tensione
 const LAST_DAY = 5; // alla notte del Giorno 5 resta per forza un solo vincitore
 
@@ -25,6 +25,22 @@ const fullName = (t) => [t.name, t.surname].filter(Boolean).join(' ');
 export const DEFAULT_SETTINGS = {
   actionSeconds: 120,
   clashSeconds: 30,
+  difficulty: 'normale',
+  events: 'medi',
+};
+
+// personalizzazione dalla lobby
+// difficoltà: quanto fanno male ai giocatori veri scontri, eventi e fame, e quanto recuperano riposando
+export const DIFFICULTY = {
+  facile: { humanDmg: 0.75, humanHeal: 1.3 },
+  normale: { humanDmg: 1, humanHeal: 1 },
+  difficile: { humanDmg: 1.25, humanHeal: 0.75 },
+};
+// quantità di eventi dell'arena: probabilità per fase e eventi a disposizione di ogni eliminato
+export const EVENT_LEVELS = {
+  bassi: { hazard: 0.5, tokens: 1 },
+  medi: { hazard: 1, tokens: 2 },
+  alti: { hazard: 1.6, tokens: 3 },
 };
 
 const ACTION_LABELS = {
@@ -261,6 +277,8 @@ export class Game {
     const c = Number(s.clashSeconds);
     if (a >= 15 && a <= 300) this.settings.actionSeconds = Math.round(a);
     if (c >= 10 && c <= 120) this.settings.clashSeconds = Math.round(c);
+    if (DIFFICULTY[s.difficulty]) this.settings.difficulty = s.difficulty;
+    if (EVENT_LEVELS[s.events]) this.settings.events = s.events;
     this.touch();
   }
 
@@ -274,8 +292,14 @@ export class Game {
       ...this.shuffle(ZONES.filter((z) => z.ring === 2).map((z) => z.id)),
       ...this.shuffle(ZONES.filter((z) => z.ring === 1).map((z) => z.id)),
     ];
-    this.tributes.forEach((t) => { t.zone = 'centro'; });
+    const tokens = this.eventLevel().tokens;
+    this.tributes.forEach((t) => { t.zone = 'centro'; t.summons = { natura: tokens, ibrido: tokens }; });
     this.beginAction();
+  }
+
+  difficulty() { return DIFFICULTY[this.settings.difficulty] || DIFFICULTY.normale; }
+  eventLevel() { return EVENT_LEVELS[this.settings.events] || EVENT_LEVELS.medi; }
+  hazardChance(base) { return Math.min(0.95, base * this.eventLevel().hazard);
   }
 
   // ---------- fase decisionale ----------
@@ -518,6 +542,7 @@ export class Game {
   }
 
   hurt(t, dmg) {
+    if (t.isHuman) dmg *= this.difficulty().humanDmg;
     t.hp = Math.max(0, Math.round(t.hp - dmg));
     return t.hp <= 0;
   }
@@ -612,7 +637,7 @@ export class Game {
       const c = this.choices.get(t.id);
       if (c.action === 'cerca') this.forage(t);
       if (c.action === 'nascondi' && !this.finalCall) {
-        t.hp = Math.min(100, t.hp + (this.time === 'notte' ? 15 : 10));
+        t.hp = Math.min(100, t.hp + (this.time === 'notte' ? 15 : 10) * (t.isHuman ? this.difficulty().humanHeal : 1));
         this.ev(N.line(rng, this.time === 'notte' ? 'hideNight' : 'hide', t), { ids: [t.id], kind: 'minor', important: false, group: 'hide' });
       }
     }
@@ -620,9 +645,9 @@ export class Game {
     // eventi dell'arena: natura impazzita o ibridi liberati dai Registi
     // eventi dell'arena: casuali, ma se entro il Giorno 2 non ne è capitato nessuno ne arriva uno di sicuro
     const forceHazard = this.hazards === 0 && this.day >= 2;
-    if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < (this.day === 1 ? HAZARD_CHANCE.first : HAZARD_CHANCE.later))) this.hazard();
+    if (!this.isBloodbath() && !this.finalCall && (forceHazard || this.r() < this.hazardChance(this.day === 1 ? HAZARD_CHANCE.first : HAZARD_CHANCE.later))) this.hazard();
     // nel richiamo finale l'arena si stringe attorno al Monolite (solo se nessun caduto ha scelto un evento)
-    if (this.finalCall && !this.summonQueue.length && this.r() < HAZARD_CHANCE.final) this.hazard('centro');
+    if (this.finalCall && !this.summonQueue.length && this.r() < this.hazardChance(HAZARD_CHANCE.final)) this.hazard('centro');
     // eventi scelti dai giocatori eliminati (nel richiamo finale colpiscono il Monolite, dove sono tutti)
     if (!this.isBloodbath()) {
       for (const s of this.summonQueue) {
@@ -758,7 +783,7 @@ export class Game {
     for (const t of caught) {
       const escape = 0.1 + t.stats.agilita * 0.08 + t.stats.ingegno * 0.03 + (this.pending.hiders.has(t.id) ? t.stats.furtivita * 0.03 : 0);
       // chi non scappa può morire sul colpo (gli ibridi sono più letali), altrimenti subisce ferite gravi
-      const lethal = ibrido ? 0.4 : 0.3;
+      const lethal = (ibrido ? 0.4 : 0.3) * (t.isHuman ? this.difficulty().humanDmg : 1);
       if (this.r() < escape) {
         this.ev(N.hazardLine(rng, key, 'escape', t), { ids: [t.id], kind: 'hazard', important: t.isHuman });
       } else if (this.r() < lethal || this.hurt(t, (ibrido ? 35 : 25) + this.r() * 25)) {
@@ -1309,6 +1334,7 @@ export class Game {
           finalTaken: this.finalTaken() && !this.summonChoices.get(t.id),
           finalCall: this.finalCall,
           chosen: this.summonChoices?.has(t.id) ? (() => { const s = this.summonChoices.get(t.id); return s ? { title: N.HAZARDS[s.key].title, zone: ZONE_BY_ID[s.zone].name } : { none: true }; })() : null,
+          total: this.eventLevel().tokens, // eventi per tipo concessi a ogni eliminato
           left: (() => { const l = { ...t.summons }; const s = this.summonChoices?.get(t.id); if (s) l[s.kind]--; return l; })(), // già scalato l'evento scelto in questo turno
           events: N.HAZARD_KEYS.map((k) => ({ key: k, title: N.HAZARDS[k].title, kind: N.HAZARDS[k].kind })),
         }

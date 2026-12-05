@@ -326,7 +326,7 @@ function renderSummon(v) {
   if (!sm.open) {
     box.innerHTML = sm.finalTaken
       ? `${head}${tokens}<p class="muted small">Nel richiamo finale l'arena accetta un solo evento per turno, e un altro caduto l'ha già scelto. Riprova al prossimo turno.</p>`
-      : `${head}${tokens}<p class="muted small">Hai in tutto 2 eventi naturali e 2 ibridi. Potrai sceglierne uno nel turno di azione, insieme ai tributi ancora in vita.</p>`;
+      : `${head}${tokens}<p class="muted small">Hai in tutto ${sm.total ?? 2} ${(sm.total ?? 2) === 1 ? 'evento naturale' : 'eventi naturali'} e ${sm.total ?? 2} ${(sm.total ?? 2) === 1 ? 'ibrido' : 'ibridi'}. Potrai sceglierne uno nel turno di azione, insieme ai tributi ancora in vita.</p>`;
     return;
   }
   const closed = v.map?.closed || [];

@@ -1,13 +1,14 @@
 // Simula una partita completa con soli tributi automatici e stampa il racconto.
 // Uso: npm run simulate            (una partita con racconto)
 //      npm run simulate -- 200      (200 partite, solo statistiche)
+//      EVENTI=alti npm run simulate -- 200   (con eventi bassi, medi o alti)
 import { Game } from '../server/game.js';
 
 const runs = Number(process.argv[2] || 1);
 const stats = { phases: [], winners: {} };
 for (let r = 0; r < runs; r++) {
   let clock = 0;
-  const g = new Game({ now: () => clock });
+  const g = new Game({ now: () => clock, settings: { events: process.env.EVENTI || 'medi' } });
   g.fillBots();
   g.start();
   let guard = 0;

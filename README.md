@@ -129,6 +129,8 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 
 Ogni giorno alcune zone dell'arena vengono sigillate: se la tua zona lampeggia di rosso, spostati. Quando restano pochi tributi (o al Giorno 4) scatta il **richiamo finale** al Monolite, e la notte del Giorno 5 resta per forza un solo vincitore. Se vieni eliminato hai 2 eventi naturali e 2 ibridi da scatenare dal telefono, uno per turno, scegliendo nella stessa finestra dei tributi ancora in vita.
 
+Nella lobby puoi scegliere anche la **difficoltà** (facile, normale, difficile: quanto soffrono i giocatori veri) e quanti **eventi** dell'arena capitano (bassi, medi, alti).
+
 In alto a destra: **Cronaca: lenta / normale / veloce** cambia la velocità del racconto, **♪** attiva o spegne musica ed effetti, **🗣** attiva o spegne la voce narrante, **»** salta al resoconto (o chiude in anticipo il turno). La freccia → della tastiera passa alla frase successiva.
 
 ## Problemi comuni

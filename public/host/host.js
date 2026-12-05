@@ -142,6 +142,8 @@ function renderLobby() {
   $('#tribute-count').textContent = state.tributes.length;
   $('#action-seconds').value = state.settings.actionSeconds;
   $('#clash-seconds').value = state.settings.clashSeconds;
+  $('#difficulty').value = state.settings.difficulty || 'normale';
+  $('#events').value = state.settings.events || 'medi';
   const html = info.sectors.map((sec) => {
     const members = state.tributes.filter((t) => t.sector === sec.id);
     const slots = [0, 1].map((i) => {
@@ -182,6 +184,8 @@ $('#clear-names').onclick = () => send('host:clear-names');
 $('#random-sectors').onclick = () => send('host:random-sectors');
 $('#action-seconds').onchange = (e) => send('host:settings', { actionSeconds: e.target.value });
 $('#clash-seconds').onchange = (e) => send('host:settings', { clashSeconds: e.target.value });
+$('#difficulty').onchange = (e) => send('host:settings', { difficulty: e.target.value });
+$('#events').onchange = (e) => send('host:settings', { events: e.target.value });
 $('#start').onclick = () => {
   ac(); // sblocca l'audio con il clic
   const notReady = state.tributes.filter((t) => t.isHuman && !t.ready);

@@ -21,6 +21,7 @@ npm start            # server su http://localhost:3000 (PORT=xxxx per cambiare p
 npm run dev          # come start, con riavvio automatico
 npm run simulate     # una partita solo-bot con il racconto in console
 npm run simulate -- 300   # 300 partite: controlla che nessuna si blocchi e la durata media
+EVENTI=alti npm run simulate -- 300   # idem con eventi bassi/medi/alti
 npm run voce         # scarica e imposta la voce gratuita offline (nicola; oppure paola, sara, riccardo)
 ```
 
@@ -62,7 +63,7 @@ Ogni evento della cronaca è `{ text, ids, kind, deaths, moves, important, zones
 
 ## Bilanciamento
 
-Dopo ogni modifica alle regole lancia `npm run simulate -- 300`. Obiettivi attuali: nessuna partita bloccata, nessuna partita oltre il Giorno 5 (media 4-5 giorni), 3-8 morti nel bagno di sangue. I valori sono le costanti in cima a `server/game.js` (`CLOSURES_PER_DAY`, `FINAL_CALL_ALIVE`, `FINAL_CALL_DAY`, `HAZARD_CHANCE`, `LAST_DAY`).
+Dopo ogni modifica alle regole lancia `npm run simulate -- 300`. Obiettivi attuali: nessuna partita bloccata, nessuna partita oltre il Giorno 5 (media 4-5 giorni), 3-8 morti nel bagno di sangue. I valori sono le costanti in cima a `server/game.js` (`CLOSURES_PER_DAY`, `FINAL_CALL_ALIVE`, `FINAL_CALL_DAY`, `HAZARD_CHANCE`, `LAST_DAY`), più la personalizzazione della lobby `DIFFICULTY` ed `EVENT_LEVELS` (impostazioni `difficulty` ed `events`).
 
 ## Idee per i prossimi passi
 

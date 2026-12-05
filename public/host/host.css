@@ -463,3 +463,11 @@ body.suspense .stage { filter: saturate(.55) brightness(.75); transition: filter
 .brutalcam .bc-names span { font-size: 1rem; color: #b9a99a; letter-spacing: .2em; text-transform: uppercase; }
 .brutalcam.named .bc-names { opacity: 1; transform: none; }
 .brutalcam .bc-flash { position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle, rgba(255,60,40,.9), rgba(120,0,0,.95)); opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+/* riga dei comandi della lobby più compatta, così sta su una riga anche con difficoltà ed eventi */
+.lobby-controls { gap: 8px; }
+.lobby-controls .btn.ghost { padding-left: 14px; padding-right: 14px; }
+.lobby-controls .setting { gap: 5px; font-size: .8rem; }
+.lobby-controls .setting select { padding: 8px 6px; }
+.lobby-controls input[name="name"] { width: 120px; }
+#lobby { gap: 1.8vh; padding-top: 2.5vh; }
+#lobby .brand h1 { font-size: clamp(2.6rem, 6.5vw, 5.4rem); }

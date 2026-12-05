@@ -87,7 +87,7 @@ L'immagine viene ritagliata quadrata sul telefono (320×320, JPEG) e tenuta in m
 
 Un giocatore vero eliminato resta coinvolto, ogni giorno, in due modi:
 
-- **Vendetta dei caduti**: ha in tutto **2 eventi naturali e 2 ibridi** per la partita. Nel turno di azione, nella stessa finestra dei vivi, sceglie sul telefono una zona aperta e un evento da scatenare (uno solo per turno), oppure nessuno. Il turno si chiude prima del timer solo quando hanno deciso anche i caduti con eventi rimasti. La cronaca dice chi l'ha voluto; l'evento può ferire o uccidere chi si trova lì. Nel richiamo finale colpisce il Monolite e vale **un solo evento per turno**: il primo caduto che lo sceglie chiude la scelta per gli altri, e in quel turno non c'è l'evento casuale dell'arena.
+- **Vendetta dei caduti**: ha in tutto **2 eventi naturali e 2 ibridi** per la partita (1 e 1 con eventi bassi, 3 e 3 con eventi alti). Nel turno di azione, nella stessa finestra dei vivi, sceglie sul telefono una zona aperta e un evento da scatenare (uno solo per turno), oppure nessuno. Il turno si chiude prima del timer solo quando hanno deciso anche i caduti con eventi rimasti. La cronaca dice chi l'ha voluto; l'evento può ferire o uccidere chi si trova lì. Nel richiamo finale colpisce il Monolite e vale **un solo evento per turno**: il primo caduto che lo sceglie chiude la scelta per gli altri, e in quel turno non c'è l'evento casuale dell'arena.
 - **Sponsor**: una volta al giorno manda un regalo (kit medico, razioni, arma) a un tributo vivo. Arriva all'inizio del turno successivo con un drone e compare nella cronaca.
 
 ## 8. Schermo principale (estetica)
@@ -118,3 +118,12 @@ Un giocatore vero eliminato resta coinvolto, ogni giorno, in due modi:
 4. **[da decidere]** Avatar anche per i tributi automatici (illustrazioni o emoji casuali)?
 5. **[da decidere]** Più varietà di testi (oggi circa 120 frasi).
 6. **[da decidere]** Versione online (giocatori in case diverse) oltre a quella in LAN.
+
+## Personalizzazione della partita
+
+Nella lobby, accanto ai tempi di turno e scontro, lo schermo principale sceglie:
+
+- **Difficoltà** (facile, normale, difficile): cambia solo quanto soffrono i giocatori veri. Danni da scontri, eventi e fame ×0,75 / ×1 / ×1,25 (anche la probabilità di morte istantanea negli eventi), recupero col riposo ×1,3 / ×1 / ×0,75. I tributi automatici restano uguali. Costanti `DIFFICULTY` in `server/game.js`.
+- **Eventi** (bassi, medi, alti): probabilità degli eventi casuali dell'arena ×0,5 / ×1 / ×1,6 (massimo 95%) ed eventi a disposizione di ogni eliminato per tipo 1 / 2 / 3. In media circa 3, 5 e 7 eventi per partita. Resta garantito almeno un evento entro il Giorno 2. Costanti `EVENT_LEVELS`.
+
+Le scelte restano valide anche con "Nuova partita".
