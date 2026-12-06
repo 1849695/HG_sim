@@ -54,7 +54,11 @@ const ACTION_LABELS = {
   resta: { label: 'Resta qui', desc: 'Non ti sposti: rimani nella zona in cui sei.' },
   attacca: { label: 'Attacca', desc: 'Assali questa persona. Potrà rispondere o scappare.' },
   alleanza: { label: 'Proponi un\'alleanza', desc: 'Le chiedi di guardarvi le spalle a vicenda.' },
+  proteggi: { label: 'Proteggi', desc: 'Resti di guardia: se qualcuno attacca questo alleato, ti metti in mezzo tu.' },
+  aiuta: { label: 'Aiuta ad attaccare', desc: 'Se questo alleato attacca qualcuno, combatti al suo fianco.' },
 };
+
+const CHAT_MAX = 200; // caratteri per messaggio nella chat tra alleati
 
 export class Game {
   constructor({ rng = Math.random, settings = {}, now = () => Date.now() } = {}) {
@@ -91,6 +95,9 @@ export class Game {
     this.fallenSinceMemorial = [];
     this.winnerId = null;
     this.version = 0;
+    this.allyChat = []; // chat tra alleati: { n, from, to: [id], text, sys }
+    this.chatSeq = 0;
+    this.gifts = []; // oggetti passati tra alleati nel turno in corso (raccontati nella cronaca)
   }
 
   // ---------- utilità ----------
@@ -310,6 +317,7 @@ export class Game {
     this.choices = new Map();
     this.summonChoices = new Map(); // scelte dei caduti in questo turno
     this.sponsorDecided = new Set(); // caduti che hanno già deciso il regalo di questo turno
+    this.gifts = [];
     this.pending = null;
     // annuncio delle zone che si sigilleranno al tramonto
     this.closing = [];
@@ -376,6 +384,12 @@ export class Game {
     if (people.length) list.push(opt('attacca', { people }));
     const allyable = people.filter((p) => !p.ally);
     if (allyable.length && !this.finalCall) list.push(opt('alleanza', { people: allyable }));
+    // con un alleato nella stessa zona: proteggerlo o attaccare insieme a lui
+    const friends = people.filter((p) => p.ally);
+    if (friends.length && !this.finalCall) {
+      list.push(opt('proteggi', { people: friends }));
+      list.push(opt('aiuta', { people: friends }));
+    }
     return list;
   }
 
@@ -400,6 +414,80 @@ export class Game {
     this.touch();
     this.checkAllChosen();
     return true;
+  }
+
+  // ---------- alleanze: chat e passaggio di oggetti (solo nella fase decisionale) ----------
+  livingAllies(t) {
+    return t.allies.map((a) => this.byId(a)).filter((x) => x && x.alive);
+  }
+
+  allianceOpen(t) {
+    return this.phase === 'action' && t && t.alive && t.isHuman && this.livingAllies(t).length > 0;
+  }
+
+  pushChat(from, to, text, sys = false) {
+    this.allyChat.push({ n: ++this.chatSeq, from, to: [...new Set(to)], text, sys });
+    if (this.allyChat.length > 400) this.allyChat.splice(0, this.allyChat.length - 400);
+  }
+
+  sendAllyChat(id, text) {
+    const t = this.byId(id);
+    if (!this.allianceOpen(t)) throw new Error('La chat tra alleati è aperta solo durante le scelte.');
+    const msg = String(text || '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+    if (!msg) throw new Error('Messaggio vuoto.');
+    const now = this.now();
+    if (t.lastChat && now - t.lastChat < 400) throw new Error('Piano, uno alla volta.');
+    t.lastChat = now;
+    this.pushChat(t.id, [t.id, ...this.livingAllies(t).map((x) => x.id)], msg);
+    this.touch();
+  }
+
+  // passa subito un oggetto a un alleato nella stessa zona; la cronaca lo racconta a inizio risoluzione
+  giveToAlly(id, toId, item) {
+    const t = this.byId(id);
+    if (!this.allianceOpen(t)) throw new Error('Puoi passare oggetti solo durante le scelte.');
+    const to = this.livingAllies(t).find((x) => x.id === toId);
+    if (!to) throw new Error('Puoi passare oggetti solo a un alleato vivo.');
+    if (to.zone !== t.zone) throw new Error(`${fullName(to)} non è nella tua zona.`);
+    if (!t.items.includes(item)) throw new Error('Non hai questo oggetto.');
+    if (!this.giveItem(to, item)) {
+      throw new Error(WEAPON_BY_ID[item] ? `${fullName(to)} ha già un'arma uguale o migliore.` : `${fullName(to)} ne ha già abbastanza.`);
+    }
+    t.items.splice(t.items.indexOf(item), 1);
+    this.gifts.push({ from: t.id, to: to.id, item });
+    this.pushChat(t.id, [t.id, ...this.livingAllies(t).map((x) => x.id)], `${fullName(t)} passa ${this.itemName(item)} a ${fullName(to)}.`, true);
+    this.touch();
+  }
+
+  // vista dell'alleanza per il telefono
+  allianceView(t) {
+    if (!t.alive || !t.allies.length) return null;
+    const open = this.allianceOpen(t);
+    return {
+      open,
+      allies: this.livingAllies(t).map((x) => ({
+        id: x.id,
+        name: fullName(x),
+        color: x.color,
+        isHuman: x.isHuman,
+        avatar: this.publicTribute(x).avatar,
+        here: x.zone === t.zone,
+        zoneName: ZONE_BY_ID[x.zone].name,
+        hp: this.shown(x, 'hp'),
+        weapon: weaponOf(x)?.label || null,
+        items: x.items.map((i) => WEAPON_BY_ID[i]?.label || SUPPLIES[i]?.label || i),
+      })),
+      myItems: t.items.map((i) => ({ id: i, label: WEAPON_BY_ID[i]?.label || SUPPLIES[i]?.label || i })),
+      chat: open ? this.allyChat.filter((m) => m.to.includes(t.id)).slice(-30).map((m) => ({
+        n: m.n,
+        mine: m.from === t.id,
+        sys: m.sys,
+        from: (() => { const x = this.byId(m.from); return x ? x.name : '?'; })(),
+        color: this.byId(m.from)?.color || null,
+        text: m.text,
+      })) : [],
+      max: CHAT_MAX,
+    };
   }
 
   // caduti che votano nel turno di azione: giocatori veri eliminati con ancora eventi a disposizione
@@ -511,6 +599,18 @@ export class Game {
       this.summonQueue.push({ from: id, zone: s.zone, key: s.key });
     }
     this.summonChoices = new Map();
+    // i tributi automatici condividono le scorte doppie con un alleato ferito o affamato nella stessa zona
+    if (!this.isBloodbath() && !this.finalCall) {
+      for (const t of this.alive().filter((x) => !x.isHuman)) {
+        for (const f of this.livingAllies(t).filter((x) => x.zone === t.zone)) {
+          const need = f.hp < 50 ? 'kit' : f.energy < 40 ? 'razioni' : null;
+          if (need && t.items.filter((i) => i === need).length >= 2 && !f.items.includes(need) && this.giveItem(f, need)) {
+            t.items.splice(t.items.indexOf(need), 1);
+            this.gifts.push({ from: t.id, to: f.id, item: need });
+          }
+        }
+      }
+    }
     for (const t of this.alive()) {
       if (!this.choices.has(t.id)) {
         this.choices.set(t.id, { ...chooseAction(this, t, this.rng), auto: t.isHuman });
@@ -614,6 +714,27 @@ export class Game {
         continue;
       }
       if (c.action === 'nascondi') P.hiders.add(t.id);
+    }
+
+    // alleanze: oggetti passati durante le scelte, chi protegge e chi aiuta ad attaccare
+    for (const g of this.gifts) {
+      const [a, b] = [this.byId(g.from), this.byId(g.to)];
+      this.ev(N.line(rng, 'allyGift', a, b, { item: this.itemName(g.item) }), { ids: [a.id, b.id], kind: 'ally', important: a.isHuman || b.isHuman });
+    }
+    this.gifts = [];
+    P.guards = new Map(); // protetto -> chi lo protegge
+    P.helpers = new Map(); // chi attacca -> alleati che lo aiutano
+    P.helped = new Set();
+    P.idle = [];
+    if (!bloodbath) {
+      for (const t of order) {
+        const c = this.choices.get(t.id);
+        if (c.action === 'proteggi') {
+          if (!P.guards.has(c.target)) P.guards.set(c.target, t.id);
+          else P.idle.push({ key: 'protectIdle', a: t.id, b: c.target });
+        }
+        if (c.action === 'aiuta') P.helpers.set(c.target, [...(P.helpers.get(c.target) || []), t.id]);
+      }
     }
 
     // bagno di sangue: bottino al Monolite e ai margini
@@ -899,6 +1020,17 @@ export class Game {
       this.resolveEncounter(a, b, c.choices[a.id], c.choices[b.id]);
     }
 
+    // alleati rimasti di guardia o pronti ad aiutare senza che servisse
+    const idle = [...(P.idle || [])];
+    for (const [who, by] of P.guards || []) idle.push({ key: 'protectIdle', a: by, b: who });
+    for (const [who, list] of P.helpers || []) for (const h of list) if (!P.helped?.has(h)) idle.push({ key: 'helpIdle', a: h, b: who });
+    for (const { key, a, b } of idle) {
+      const [x, y] = [this.byId(a), this.byId(b)];
+      if (x?.alive && y?.alive) this.ev(N.line(rng, key, x, y), { ids: [x.id, y.id], kind: 'minor', important: x.isHuman || y.isHuman, group: key });
+    }
+    if (P.guards) P.guards.clear();
+    if (P.helpers) P.helpers.clear();
+
     // fine del bagno di sangue: chi è al Monolite ai margini si disperde
     if (this.isBloodbath()) {
       for (const t of this.alive()) {
@@ -1035,10 +1167,44 @@ export class Game {
     return ` brandendo ${w.name}`;
   }
 
-  fight(att, def, { defPenalty = 0, attNoDamage = false }) {
+  // l'alleato che protegge def (nella stessa zona, vivo, non l'aggressore); la protezione vale una volta
+  guardOf(def, att) {
+    const id = this.pending?.guards?.get(def.id);
+    if (!id) return null;
+    const g = this.byId(id);
+    if (!g || !g.alive || g.zone !== def.zone || g.id === att.id || !def.alive) return null;
+    this.pending.guards.delete(def.id);
+    return g;
+  }
+
+  // alleati che aiutano att ad attaccare def (nella stessa zona e vivi)
+  helpersOf(att, def) {
+    const list = this.pending?.helpers?.get(att.id) || [];
+    return list.map((id) => this.byId(id)).filter((h) => h && h.alive && h.zone === att.zone && h.id !== def.id);
+  }
+
+  fight(att, def, { defPenalty = 0, attNoDamage = false, guarded = false } = {}) {
     const rng = this.rng;
-    const pa = this.combatPower(att, def);
-    const pb = this.combatPower(def, att) - defPenalty;
+    // un alleato di guardia si mette in mezzo e combatte al posto di def
+    const guard = guarded ? null : this.guardOf(def, att);
+    if (guard) {
+      this.ev(N.line(rng, 'protect', guard, def, { C: `[[${att.id}]]` }), { ids: [guard.id, def.id, att.id], kind: 'ally', important: true });
+      return this.fight(att, guard, { defPenalty: -2, guarded: true });
+    }
+    // alleati che danno man forte a chi attacca (anche a def, se aveva scelto di attaccare att)
+    const defAttacks = this.choices.get(def.id)?.action === 'attacca' && this.choices.get(def.id)?.target === att.id;
+    const backup = (who, foe) => {
+      const helpers = this.helpersOf(who, foe);
+      for (const h of helpers) {
+        this.pending.helped.add(h.id);
+        this.ev(N.line(rng, 'help', h, who, { C: `[[${foe.id}]]` }), { ids: [h.id, who.id, foe.id], kind: 'ally', important: h.isHuman || who.isHuman || foe.isHuman });
+      }
+      return Math.min(6, helpers.length * 3);
+    };
+    const helpA = backup(att, def);
+    const helpD = defAttacks ? backup(def, att) : 0;
+    const pa = this.combatPower(att, def) + helpA;
+    const pb = this.combatPower(def, att) - defPenalty + helpD;
     const imp = att.isHuman || def.isHuman;
     const diff = Math.abs(pa - pb);
     if (diff < 1.5 && !attNoDamage && !this.finalCall) {
@@ -1079,6 +1245,13 @@ export class Game {
 
   chase(att, fug) {
     const rng = this.rng;
+    // chi protegge chi scappa copre la fuga e affronta l'inseguitore
+    const guard = this.guardOf(fug, att);
+    if (guard) {
+      this.ev(N.line(rng, 'protectFlee', guard, fug, { C: `[[${att.id}]]` }), { ids: [guard.id, fug.id, att.id], kind: 'ally', important: true });
+      this.fight(att, guard, { defPenalty: -2, guarded: true });
+      return;
+    }
     const w = weaponOf(att);
     const esc = fug.stats.agilita * 2 + fug.stats.furtivita + ZONE_BY_ID[fug.zone].cover + this.r() * 6 - 2;
     const ch = att.stats.agilita * 2 + att.stats.ingegno + (w?.ranged ? 3 : 0) + this.r() * 6;
@@ -1414,6 +1587,7 @@ export class Game {
       // mappa del telefono: zone chiuse e in chiusura, chi è nella tua zona (solo nel turno di azione)
       map: { closed: [...this.closed], closing: this.closing },
       near: this.phase === 'action' && this.step === 'act' && t.alive ? this.peopleNear(t) : [],
+      alliance: this.allianceView(t),
       clash: clashView,
       waitingClash: this.phase === 'clash' && !clash,
       report: (this.reports.get(id) || []).filter((r) => r.i <= seen).map((r) => this.resolveNames(r.text)),

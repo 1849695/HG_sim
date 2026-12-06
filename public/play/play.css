@@ -213,3 +213,26 @@ input:focus { outline: none; border-color: var(--gold); }
 .recap .card { width: 100%; max-width: 420px; text-align: center; }
 .recap .btn.big { font-size: 1.5rem; padding: 22px; letter-spacing: .12em; }
 .recap .btn:disabled { opacity: .7; }
+
+/* alleanza: protezione, aiuto, chat e oggetti */
+.cbtn.guard { background: linear-gradient(135deg, #3d6fb0, #1d355a); color: #fff; }
+.cbtn.help { background: linear-gradient(135deg, #8a4fc4, #43226b); color: #fff; }
+.ally-card { border-color: rgba(143,209,138,.35); }
+.ally-card[hidden] { display: none; }
+.ally-card h3 { margin: 4px 0 0; font-size: .8rem; letter-spacing: .2em; text-transform: uppercase; color: #bfe8bb; }
+.ally-list { display: grid; gap: 8px; }
+.ally-row { display: flex; align-items: center; gap: 10px; }
+.ally-row .d { width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; background-color: #555b66; background-size: cover; background-position: center; box-shadow: 0 0 0 2px var(--pc, transparent); }
+.ally-row .pn { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ally-row .pn small { color: var(--muted); }
+.give-to { display: grid; gap: 8px; }
+.give-to .btn { padding: 12px; font-size: .95rem; }
+.ally-msgs { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(0,0,0,.25); border-radius: 12px; }
+.msg { align-self: flex-start; max-width: 85%; background: var(--panel-2); border: 1px solid rgba(255,255,255,.08); border-radius: 12px 12px 12px 4px; padding: 7px 10px; font-size: .92rem; overflow-wrap: anywhere; }
+.msg b { display: block; font-size: .72rem; letter-spacing: .05em; margin-bottom: 2px; }
+.msg.mine { align-self: flex-end; background: rgba(143,209,138,.16); border-color: rgba(143,209,138,.35); border-radius: 12px 12px 4px 12px; }
+.msg.sys { align-self: center; background: none; border: none; color: var(--gold-2); font-size: .8rem; font-style: italic; text-align: center; }
+.ally-form { display: flex; gap: 8px; }
+.ally-form input { flex: 1; min-width: 0; }
+.ally-form .btn { padding: 10px 16px; font-size: .95rem; }
+.chat-jump { cursor: pointer; color: #bfe8bb; font: inherit; font-size: .75rem; }

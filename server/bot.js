@@ -53,6 +53,14 @@ export function chooseAction(game, t, rng) {
     if (weakest && (stats.forza + stats.agilita > stats.furtivita * 2 || rng() < 0.7)) return { action: 'attacca', target: weakest.id };
     return { action: 'nascondi' };
   }
+  // alleati nella stessa zona: proteggere chi è ferito, oppure dare man forte a chi ha già scelto di attaccare
+  const friends = others.filter((o) => t.allies.includes(o.id));
+  if (friends.length) {
+    const attacking = friends.find((f) => game.choices.get(f.id)?.action === 'attacca');
+    if (attacking && t.hp > 35 && rng() < 0.55) return { action: 'aiuta', target: attacking.id };
+    const hurt = [...friends].sort((a, b) => a.hp - b.hp)[0];
+    if (hurt.hp < 45 && t.hp > hurt.hp + 15 && rng() < 0.45) return { action: 'proteggi', target: hurt.id };
+  }
   const canAlly = game.aliveCount() > 6 && t.allies.length < 2;
   const aggressive = stats.forza * 2 + (weaponOf(t) ? 3 : 0);
   const crowd = game.aliveCount() <= 10 ? 1.6 : 1;

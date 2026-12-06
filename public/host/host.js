@@ -556,7 +556,8 @@ async function showMemorial(e) {
 function showSummary(n) {
   const box = $('#summary');
   const deaths = n.events.filter((e) => e.deaths && e.deaths.length).flatMap((e) => e.deaths);
-  const allies = n.events.filter((e) => e.kind === 'ally');
+  // patti stretti prima, poi protezioni, aiuti e oggetti passati (al massimo 5 righe)
+  const allies = n.events.filter((e) => e.kind === 'ally').sort((a, b) => (b.formed ? 1 : 0) - (a.formed ? 1 : 0)).slice(0, 5);
   const aliveAfter = player.alive.size;
   const next = n.events.some((e) => e.kind === 'winner') ? 'Vai al vincitore'
     : n.time === 'giorno' ? `Continua · Notte ${n.day}` : `Continua · Giorno ${n.day + 1}`;

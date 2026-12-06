@@ -164,6 +164,7 @@ function statusCard(v) {
   if (me.weapon) tags.push(`<span class="tag weapon">⚔ ${esc(me.weapon)}</span>`);
   me.items.filter((i) => i !== me.weapon).forEach((i) => tags.push(`<span class="tag">${esc(i)}</span>`));
   me.allyNames.forEach((n) => tags.push(`<span class="tag ally">🤝 ${esc(n)}</span>`));
+  if (v.alliance?.open) tags.push('<button class="tag ally chat-jump" id="chat-jump">💬 Chat e oggetti</button>');
   if (me.zoneClosing) tags.push('<span class="tag warn">La tua zona si sigilla al tramonto!</span>');
   if (me.kills) tags.push(`<span class="tag">${me.kills} eliminazioni</span>`);
   return `<div class="status-top">${avatarDiv(me)}<div><b>${esc(fullName(me))}</b>
@@ -211,7 +212,9 @@ function renderAct(v) {
   const who = people.length
     ? `<div class="people">${people.map((p) => personCard(p, p.id === pickPerson)).join('')}</div>
       ${sel ? `<div class="person-actions"><button class="cbtn attack small" data-act="attacca"><span>⚔ Attacca</span><small>Potrà rispondere o scappare</small></button>
-        ${allyable.has(sel.id) ? '<button class="cbtn ally small" data-act="alleanza"><span>🤝 Proponi alleanza</span><small>Deciderà se accettare</small></button>' : ''}</div>` : '<p class="muted small">Tocca una persona per scegliere cosa fare. Hai una sola scelta.</p>'}`
+        ${allyable.has(sel.id) ? '<button class="cbtn ally small" data-act="alleanza"><span>🤝 Proponi alleanza</span><small>Deciderà se accettare</small></button>' : ''}
+        ${sel.ally && has('proteggi') ? `<button class="cbtn guard small" data-act="proteggi"><span>🛡 Proteggi</span><small>${esc(has('proteggi').desc)}</small></button>` : ''}
+        ${sel.ally && has('aiuta') ? `<button class="cbtn help small" data-act="aiuta"><span>🗡 Aiuta ad attaccare</span><small>${esc(has('aiuta').desc)}</small></button>` : ''}</div>` : '<p class="muted small">Tocca una persona per scegliere cosa fare. Hai una sola scelta.</p>'}`
     : '<p class="muted small">Non c\'è nessuno qui con te. Almeno per ora.</p>';
   return `<div class="card step-card"><div class="step-eyebrow">${v.finalCall ? 'Richiamo finale' : 'Turno 2 di 2 · Azione'}</div>
     <h2>Sei ${esc(where)}</h2><p class="muted small">${people.length ? `Qui con te: ${people.length} ${people.length === 1 ? 'persona' : 'persone'}.` : ''}</p>
@@ -247,6 +250,7 @@ function renderGame() {
   } else {
     main.innerHTML = '<div class="card watch"><div class="eye">👁</div><p>Guarda lo schermo grande:<br>la cronaca è in corso.</p></div>';
   }
+  renderAlliance(v);
   const rep = v.report || [];
   $('#g-report').style.display = rep.length && v.phase !== 'narration' ? '' : 'none';
   $('#g-report-body').innerHTML = rep.map((l) => `<p>${esc(l)}</p>`).join('');
@@ -282,6 +286,66 @@ $('#g-main').addEventListener('click', (e) => {
     send('player:choose', { action: pendingAction, target: tgt.dataset.target });
     pendingAction = null;
   }
+});
+
+// ---------- alleanza: chat, oggetti da passare (solo durante le scelte) ----------
+let giveSel = null; // oggetto scelto da passare
+let lastChatN = 0;
+function renderAlliance(v) {
+  const box = $('#g-ally');
+  const a = v.alliance;
+  if (!a || !a.open) { box.hidden = true; box.innerHTML = ''; giveSel = null; return; }
+  box.hidden = false;
+  if (!$('#ally-input')) {
+    box.innerHTML = `<h2>La tua alleanza</h2><div id="ally-list" class="ally-list"></div>
+      <div id="ally-give"></div>
+      <h3>Chat segreta</h3><div id="ally-msgs" class="ally-msgs"></div>
+      <form id="ally-form" class="ally-form" autocomplete="off"><input id="ally-input" maxlength="${a.max}" placeholder="Scrivi ai tuoi alleati…" enterkeyhint="send"><button class="btn gold" type="submit">Invia</button></form>
+      <p class="muted small">La vedono solo i tuoi alleati, e solo mentre si sceglie.</p>`;
+  }
+  $('#ally-list').innerHTML = a.allies.map((x) => `<div class="ally-row" style="${x.isHuman ? `--pc:${x.color}` : ''}">
+      <span class="d ${x.avatar ? 'has-img' : ''}" style="${x.isHuman ? `background-color:${x.color};` : ''}${x.avatar ? `background-image:url('${esc(x.avatar)}')` : ''}">${x.avatar ? '' : esc(x.name[0])}</span>
+      <span class="pn"><b>${esc(x.name)}</b><small>${x.here ? 'Nella tua zona' : `In ${esc(x.zoneName)}`} · salute ${x.hp}${x.items.length ? ` · ${x.items.map(esc).join(', ')}` : ''}</small></span></div>`).join('');
+  const here = a.allies.filter((x) => x.here);
+  if (giveSel && !a.myItems.some((i) => i.id === giveSel)) giveSel = null;
+  let give = '';
+  if (!a.myItems.length) give = '';
+  else if (!here.length) give = '<p class="muted small">Per passare un oggetto devi essere nella stessa zona di un alleato.</p>';
+  else {
+    const seen = new Set();
+    const items = a.myItems.filter((i) => !seen.has(i.id) && seen.add(i.id));
+    give = `<h3>Passa un oggetto</h3><div class="zone-chips">${items.map((i) => `<button class="chip ${giveSel === i.id ? 'sel' : ''}" data-give="${i.id}">${esc(i.label)}</button>`).join('')}</div>
+      ${giveSel ? `<div class="give-to">${here.map((x) => `<button class="btn" data-give-to="${x.id}">Dai ${esc(a.myItems.find((i) => i.id === giveSel).label)} a ${esc(x.name)}</button>`).join('')}</div>` : '<p class="muted small">Il passaggio è immediato e non ti costa la scelta del turno.</p>'}`;
+  }
+  $('#ally-give').innerHTML = give;
+  const msgs = $('#ally-msgs');
+  const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 40;
+  msgs.innerHTML = a.chat.length ? a.chat.map((m) => m.sys
+    ? `<div class="msg sys">${esc(m.text)}</div>`
+    : `<div class="msg ${m.mine ? 'mine' : ''}">${m.mine ? '' : `<b style="${m.color ? `color:${m.color}` : ''}">${esc(m.from)}</b>`}${esc(m.text)}</div>`).join('')
+    : '<p class="muted small">Ancora nessun messaggio.</p>';
+  const newest = a.chat.length ? a.chat[a.chat.length - 1] : null;
+  if (newest && newest.n > lastChatN) {
+    if (lastChatN && !newest.mine) vibrate(40);
+    lastChatN = newest.n;
+    msgs.scrollTop = msgs.scrollHeight;
+  } else if (atBottom) msgs.scrollTop = msgs.scrollHeight;
+}
+$('#g-status').addEventListener('click', (e) => {
+  if (e.target.closest('#chat-jump')) $('#g-ally').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('#g-ally').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = $('#ally-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  send('player:ally-chat', { text }).then((r) => { if (r.ok) inp.value = ''; });
+});
+$('#g-ally').addEventListener('click', (e) => {
+  const g = e.target.closest('[data-give]');
+  const to = e.target.closest('[data-give-to]');
+  if (g) { giveSel = giveSel === g.dataset.give ? null : g.dataset.give; renderAlliance(view); return; }
+  if (to && giveSel) { send('player:ally-give', { to: to.dataset.giveTo, item: giveSel }); giveSel = null; }
 });
 
 // ---------- scontro ----------

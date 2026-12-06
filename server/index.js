@@ -229,6 +229,8 @@ io.on('connection', (socket) => {
   }));
   socket.on('player:sponsor-skip', asPlayer((id) => { if (!game.sponsorSkip(id)) throw new Error('Non puoi farlo adesso.'); }));
   socket.on('player:recap-ready', asPlayer((id) => { game.recapReady(id); }));
+  socket.on('player:ally-chat', asPlayer((id, d) => { game.sendAllyChat(id, d?.text); }));
+  socket.on('player:ally-give', asPlayer((id, d) => { game.giveToAlly(id, d?.to, d?.item); }));
   socket.on('player:choose', asPlayer((id, c) => {
     if (!game.submitAction(id, c)) throw new Error('Scelta non valida.');
   }));

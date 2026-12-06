@@ -206,6 +206,38 @@ const L = {
     '{A} e {B} si scambiano un cenno e un pezzo di pane. Da ora sono una squadra.',
     'Davanti a un fuoco appena acceso, {A} e {B} giurano di proteggersi a vicenda.',
   ],
+  // aiuti tra alleati
+  protect: [
+    '{A} si para davanti a {B} proprio mentre {C} carica: ora deve vedersela con {A}.',
+    '{C} punta dritto su {B}, ma {A} si mette in mezzo senza esitare.',
+    '{A} aveva promesso di guardare le spalle a {B}, e lo fa: {C} si ritrova davanti {A}.',
+    'Un grido, un balzo: {A} copre {B} con il proprio corpo e affronta {C}.',
+  ],
+  protectFlee: [
+    '{A} sbarra la strada a {C} e copre la fuga di {B}.',
+    'Mentre {B} scappa, {A} resta indietro e si pianta davanti a {C}.',
+  ],
+  protectIdle: [
+    '{A} veglia su {B} per tutto il turno, ma nessuno si fa avanti.',
+    '{A} resta di guardia accanto a {B}. La notte passa senza assalti.',
+    '{A} non perde di vista {B} nemmeno per un istante, ma l\'arena resta tranquilla.',
+  ],
+  help: [
+    '{A} si getta nella mischia accanto a {B}: in due contro {C}.',
+    '{A} e {B} attaccano {C} insieme, da due lati.',
+    '{B} va all\'assalto di {C}, e {A} è subito al suo fianco.',
+    '{A} chiude a {C} ogni via di fuga mentre {B} attacca.',
+  ],
+  helpIdle: [
+    '{A} tiene l\'arma in pugno per dare man forte a {B}, ma non c\'è nessuno da assalire.',
+    '{A} segue {B} passo dopo passo, ma oggi non serve combattere.',
+  ],
+  allyGift: [
+    '{A} passa {item} a {B}, senza dire una parola.',
+    '{A} mette {item} tra le mani di {B}: tra alleati si fa così.',
+    '{A} lascia {item} a {B}. Ne avrà più bisogno.',
+    '{A} lancia {item} a {B} da dietro un tronco.',
+  ],
   allianceBroken: [
     'Rimasti in pochi, {A} e {B} capiscono che il patto non può durare. L\'alleanza si spezza.',
     '{A} guarda {B} e capisce che presto uno dei due dovrà morire. Il patto finisce qui.',
@@ -511,6 +543,8 @@ const GROUP = {
   forageFood: ['{L} trovano cibo e acqua.', 'La caccia va bene per {L}: stasera si mangia.'],
   forageNothing: ['{L} cercano risorse, ma tornano a mani vuote.', 'Giornata avara per {L}: niente cibo, niente oggetti.'],
   ration: ['{L} mangiano le razioni messe da parte.'],
+  protectIdle: ['{L} montano la guardia accanto ai propri alleati, ma nessuno si fa avanti.', 'Di guardia per gli alleati: {L}. Nessun assalto arriva.'],
+  helpIdle: ['{L} restano al fianco dei propri alleati per dare man forte, ma oggi non serve combattere.'],
   monoliteLoot: ['{L} si gettano sulle casse del Monolite e ne escono armati.', 'Al Monolite è una corsa alle armi: {L} riescono ad arraffare qualcosa.'],
   monoliteEmpty: ['{L} arrivano alle casse troppo tardi: restano a mani vuote.'],
   margini: ['{L} restano ai margini, arraffano quello che possono e si disperdono.'],

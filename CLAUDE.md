@@ -51,7 +51,7 @@ docs/DESIGN.md
 `lobby → action(step 'move' → step 'act') → (clash) → narration → action → … → ended`
 
 - `beginAction()` apre la fase decisionale (passo `move`: restare o spostarsi in una zona vicina) e annuncia le zone in chiusura. Bagno di sangue e chiamata finale hanno solo il passo `act`.
-- `endMove()` completa gli spostamenti mancanti con `chooseMove`, applica sponsor e movimenti e apre il passo `act`: ambiente (`cerca`, `nascondi`) oppure una persona della zona (`attacca`, `alleanza`).
+- `endMove()` completa gli spostamenti mancanti con `chooseMove`, applica sponsor e movimenti e apre il passo `act`: ambiente (`cerca`, `nascondi`) oppure una persona della zona (`attacca`, `alleanza`; con un alleato nella zona anche `proteggi` e `aiuta`). Durante tutta la fase decisionale gli alleati hanno una chat (`sendAllyChat`) e possono passarsi oggetti (`giveToAlly`, raccontati a inizio risoluzione); la vista per il telefono è `allianceView`. Protezione e aiuto si applicano in `fight()`/`chase()` tramite `pending.guards` e `pending.helpers`.
 - `endAction()` completa le scelte mancanti con `chooseAction` e chiama `resolveFirstHalf()`.
 - `resolveFirstHalf()` applica bottino, zone sigillate, ricerca, riposo, eventi casuali (naturali o ibridi), e crea gli incontri mirati (`targetedEncounters`). Se il bersaglio è un giocatore vero si passa a `clash` (modi `attacked`, `proposal`, `free`).
 - `resolveSecondHalf()` risolve gli scontri, la fame, le cure, l'uccisione più brutale, il memoriale e chiama `startNarration()`.
