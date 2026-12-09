@@ -60,7 +60,7 @@ const L = {
   moveNight: [
     '{A} approfitta del buio per spostarsi verso {zona}.',
     '{A} cammina a tentoni nella notte e arriva a {zona}.',
-    'Con la sola luce della luna, {A} si sposta e arriva porta fino a {zona}.',
+    'Con la sola luce della luna, {A} si sposta fino a {zona}.',
     '{A} si sposta nel buio contando i respiri, fino a {zona}.',
     'Nel silenzio della notte, {A} scivola verso {zona}.',
     '{A} si orienta con le stelle e raggiunge {zona} prima dell\'alba.',
@@ -208,29 +208,48 @@ const L = {
   ],
   // aiuti tra alleati
   protect: [
-    '{A} si para davanti a {B} proprio mentre {C} carica: ora deve vedersela con {A}.',
+    '{A} si para accanto a {B} proprio mentre {C} carica: ora {C} deve vedersela con tutti e due.',
     '{C} punta dritto su {B}, ma {A} si mette in mezzo senza esitare.',
-    '{A} aveva promesso di guardare le spalle a {B}, e lo fa: {C} si ritrova davanti {A}.',
-    'Un grido, un balzo: {A} copre {B} con il proprio corpo e affronta {C}.',
-  ],
-  protectFlee: [
-    '{A} sbarra la strada a {C} e copre la fuga di {B}.',
-    'Mentre {B} scappa, {A} resta indietro e si pianta davanti a {C}.',
+    '{A} aveva promesso di guardare le spalle a {B}, e lo fa: {C} si ritrova davanti un muro.',
+    'Un grido, un balzo: {A} copre {B} e affronta {C}.',
   ],
   protectIdle: [
-    '{A} veglia su {B} per tutto il turno, ma nessuno si fa avanti.',
-    '{A} resta di guardia accanto a {B}. La notte passa senza assalti.',
-    '{A} non perde di vista {B} nemmeno per un istante, ma l\'arena resta tranquilla.',
+    '{A} resta pronto a difendere {B}, ma lo scontro non arriva.',
+    '{A} veglia su {B}, ma alla fine nessuno si fa avanti.',
   ],
   help: [
-    '{A} si getta nella mischia accanto a {B}: in due contro {C}.',
+    '{A} si getta nella mischia accanto a {B}: insieme contro {C}.',
     '{A} e {B} attaccano {C} insieme, da due lati.',
     '{B} va all\'assalto di {C}, e {A} è subito al suo fianco.',
     '{A} chiude a {C} ogni via di fuga mentre {B} attacca.',
   ],
   helpIdle: [
-    '{A} tiene l\'arma in pugno per dare man forte a {B}, ma non c\'è nessuno da assalire.',
+    '{A} tiene l\'arma in pugno per dare man forte a {B}, ma lo scontro non c\'è.',
     '{A} segue {B} passo dopo passo, ma oggi non serve combattere.',
+  ],
+  supportFleeDefend: [
+    'Quando {C} si avventa su {B}, {A} sceglie di salvarsi e si allontana.',
+    '{A} vede {C} caricare {B} e fugge senza voltarsi.',
+  ],
+  supportFleeAssist: [
+    '{B} va all\'attacco di {C}, ma {A} preferisce sparire tra gli alberi.',
+    '{A} lascia {B} senza aiuto contro {C} e si allontana in silenzio.',
+  ],
+  supportBetray: [
+    'Colpo di scena: {A} volta le spalle a {B} e si schiera con {C}. L\'alleanza è finita.',
+    '{A} guarda {B}, poi {C}, e sceglie la parte più forte: tradimento.',
+    'Nel momento decisivo {A} abbandona {B} e combatte dalla parte di {C}.',
+  ],
+  allyTurn: [
+    '{A} rompe il patto e alza l\'arma contro {B}.',
+    'L\'alleanza non basta più: {A} si rivolta contro {B}.',
+  ],
+  allyFull: [
+    '{A} e {B} vorrebbero unire le forze, ma un gruppo così grande attirerebbe tutta l\'arena. Niente patto.',
+  ],
+  allyJoined: [
+    '{A} entra nell\'alleanza di {B}. Ora si guardano le spalle in tanti: {L}.',
+    'Il gruppo si allarga: con {A} l\'alleanza ora conta {L}.',
   ],
   allyGift: [
     '{A} passa {item} a {B}, senza dire una parola.',
@@ -543,7 +562,7 @@ const GROUP = {
   forageFood: ['{L} trovano cibo e acqua.', 'La caccia va bene per {L}: stasera si mangia.'],
   forageNothing: ['{L} cercano risorse, ma tornano a mani vuote.', 'Giornata avara per {L}: niente cibo, niente oggetti.'],
   ration: ['{L} mangiano le razioni messe da parte.'],
-  protectIdle: ['{L} montano la guardia accanto ai propri alleati, ma nessuno si fa avanti.', 'Di guardia per gli alleati: {L}. Nessun assalto arriva.'],
+  protectIdle: ['{L} restano pronti a difendere i propri alleati, ma lo scontro non arriva.'],
   helpIdle: ['{L} restano al fianco dei propri alleati per dare man forte, ma oggi non serve combattere.'],
   monoliteLoot: ['{L} si gettano sulle casse del Monolite e ne escono armati.', 'Al Monolite è una corsa alle armi: {L} riescono ad arraffare qualcosa.'],
   monoliteEmpty: ['{L} arrivano alle casse troppo tardi: restano a mani vuote.'],

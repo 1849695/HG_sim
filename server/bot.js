@@ -53,15 +53,7 @@ export function chooseAction(game, t, rng) {
     if (weakest && (stats.forza + stats.agilita > stats.furtivita * 2 || rng() < 0.7)) return { action: 'attacca', target: weakest.id };
     return { action: 'nascondi' };
   }
-  // alleati nella stessa zona: proteggere chi è ferito, oppure dare man forte a chi ha già scelto di attaccare
-  const friends = others.filter((o) => t.allies.includes(o.id));
-  if (friends.length) {
-    const attacking = friends.find((f) => game.choices.get(f.id)?.action === 'attacca');
-    if (attacking && t.hp > 35 && rng() < 0.55) return { action: 'aiuta', target: attacking.id };
-    const hurt = [...friends].sort((a, b) => a.hp - b.hp)[0];
-    if (hurt.hp < 45 && t.hp > hurt.hp + 15 && rng() < 0.45) return { action: 'proteggi', target: hurt.id };
-  }
-  const canAlly = game.aliveCount() > 6 && t.allies.length < 2;
+  const canAlly = game.aliveCount() > 6 && t.allies.length < 3;
   const aggressive = stats.forza * 2 + (weaponOf(t) ? 3 : 0);
   const crowd = game.aliveCount() <= 10 ? 1.6 : 1;
   const weights = [
@@ -76,7 +68,12 @@ export function chooseAction(game, t, rng) {
     r -= w;
     if (r <= 0) {
       if (action === 'attacca') return { action, target: weakest.id };
-      if (action === 'alleanza') return { action, target: foes[Math.floor(rng() * foes.length)].id };
+      if (action === 'alleanza') {
+        // solo con chi può entrare nell'alleanza senza superare il massimo
+        const ok = foes.filter((f) => game.groupOf(t).length + game.groupOf(f).length <= 4);
+        if (!ok.length) return { action: 'nascondi' };
+        return { action, target: ok[Math.floor(rng() * ok.length)].id };
+      }
       return { action };
     }
   }
@@ -110,4 +107,16 @@ export function chooseClash(game, t, opp, rng, mode = 'free') {
   if (r < 0.55) return 'attacca';
   if (canAlly && r < 0.75) return 'alleanza';
   return 'fuggi';
+}
+
+// Un alleato è coinvolto in uno scontro nella tua zona. mode 'defend': l'alleato è attaccato
+// (difendi, fuggi, tradisci); mode 'assist': l'alleato attacca (aiuta, fuggi, tradisci).
+export function chooseSupport(game, t, ally, foe, rng, mode = 'defend') {
+  const me = estPower(t);
+  const them = estPower(foe);
+  // tradire conviene solo quando restano in pochi e l'avversario è più forte dell'alleato
+  if (game.aliveCount() <= 9 && them > estPower(ally) + 3 && rng() < 0.15) return 'tradisci';
+  if (t.hp < 30 && them > me && rng() < 0.6) return 'fuggi';
+  if (rng() < 0.12) return 'fuggi';
+  return mode === 'defend' ? 'difendi' : 'aiuta';
 }

@@ -213,8 +213,7 @@ function renderAct(v) {
     ? `<div class="people">${people.map((p) => personCard(p, p.id === pickPerson)).join('')}</div>
       ${sel ? `<div class="person-actions"><button class="cbtn attack small" data-act="attacca"><span>⚔ Attacca</span><small>Potrà rispondere o scappare</small></button>
         ${allyable.has(sel.id) ? '<button class="cbtn ally small" data-act="alleanza"><span>🤝 Proponi alleanza</span><small>Deciderà se accettare</small></button>' : ''}
-        ${sel.ally && has('proteggi') ? `<button class="cbtn guard small" data-act="proteggi"><span>🛡 Proteggi</span><small>${esc(has('proteggi').desc)}</small></button>` : ''}
-        ${sel.ally && has('aiuta') ? `<button class="cbtn help small" data-act="aiuta"><span>🗡 Aiuta ad attaccare</span><small>${esc(has('aiuta').desc)}</small></button>` : ''}</div>` : '<p class="muted small">Tocca una persona per scegliere cosa fare. Hai una sola scelta.</p>'}`
+</div>` : '<p class="muted small">Tocca una persona per scegliere cosa fare. Hai una sola scelta.</p>'}`
     : '<p class="muted small">Non c\'è nessuno qui con te. Almeno per ora.</p>';
   return `<div class="card step-card"><div class="step-eyebrow">${v.finalCall ? 'Richiamo finale' : 'Turno 2 di 2 · Azione'}</div>
     <h2>Sei ${esc(where)}</h2><p class="muted small">${people.length ? `Qui con te: ${people.length} ${people.length === 1 ? 'persona' : 'persone'}.` : ''}</p>
@@ -352,18 +351,20 @@ $('#g-ally').addEventListener('click', (e) => {
 const CLASH_TEXT = {
   attacked: { eyebrow: 'Ti attaccano!', buttons: { attacca: ['Rispondi', 'Combatti: conta la Forza e l\'arma'], fuggi: ['Scappa', 'Conta l\'Agilità'] } },
   proposal: { eyebrow: 'Ti propone un\'alleanza', buttons: { alleanza: ['Accetta', 'Vi guarderete le spalle'], fuggi: ['Rifiuta', 'Ognuno per la sua strada'], attacca: ['Tradisci', 'Colpisci mentre abbassa la guardia'] } },
+  defend: { eyebrow: 'Attaccano il tuo alleato!', buttons: { difendi: ['Difendi', 'Combatti al suo fianco'], fuggi: ['Fuggi', 'Ti allontani dalla zona'], tradisci: ['Tradisci', 'Ti schieri con chi attacca: l\'alleanza finisce'] } },
+  assist: { eyebrow: 'Il tuo alleato va all\'attacco', buttons: { aiuta: ['Aiuta', 'Attaccate insieme'], fuggi: ['Fuggi', 'Ti allontani dalla zona'], tradisci: ['Tradisci', 'Ti schieri con l\'avversario: l\'alleanza finisce'] } },
   free: { eyebrow: 'Faccia a faccia', buttons: { attacca: ['Attacca', 'Conta la Forza e l\'arma'], fuggi: ['Fuggi', 'Conta l\'Agilità'], alleanza: ['Proponi alleanza', 'Solo se lo vuole anche l\'altro'] } },
 };
-const CLASH_CLS = { attacca: 'attack', fuggi: 'flee', alleanza: 'ally' };
+const CLASH_CLS = { attacca: 'attack', fuggi: 'flee', alleanza: 'ally', difendi: 'guard', aiuta: 'help', tradisci: 'attack' };
 function renderClash() {
   const c = view.clash;
   show('s-clash');
   const T = CLASH_TEXT[c.mode] || CLASH_TEXT.free;
   const o = c.opponent;
   const desc = [`Settore ${o.sector}`, o.weapon ? `impugna: ${o.weapon}` : 'sembra disarmato', o.hp < 50 ? 'ha delle ferite' : 'sembra in forze'];
-  $('.clash-eyebrow').textContent = T.eyebrow;
+  $('.clash-eyebrow').textContent = c.ally ? (c.mode === 'defend' ? `Attaccano ${fullName(c.ally)}!` : `${fullName(c.ally)} va all'attacco`) : T.eyebrow;
   $('#s-clash').dataset.mode = c.mode;
-  $('#c-opp').innerHTML = `${o.avatar ? `<div class="opp-face" style="background-image:url('${esc(o.avatar)}')"></div>` : ''}<div class="oname" style="${o.isHuman ? `color:${o.color}` : ''}">${esc(fullName(o))}</div><div class="odesc">${desc.join(' · ')}</div>`;
+  $('#c-opp').innerHTML = `${o.avatar ? `<div class="opp-face" style="background-image:url('${esc(o.avatar)}')"></div>` : ''}<div class="oname" style="${o.isHuman ? `color:${o.color}` : ''}">${esc(fullName(o))}</div><div class="odesc">${desc.join(' · ')}</div>${c.ally ? `<div class="oally">${c.mode === 'defend' ? 'Attacca' : 'Bersaglio di'} <b style="${c.ally.color ? `color:${c.ally.color}` : ''}">${esc(fullName(c.ally))}</b>, tuo alleato</div>` : ''}${c.left > 1 ? `<div class="oally">Hai ancora ${c.left} decisioni da prendere</div>` : ''}`;
   $('#c-buttons').innerHTML = (c.options || Object.keys(T.buttons)).map((k) => `<button class="cbtn ${CLASH_CLS[k]}" data-c="${k}"><span>${T.buttons[k][0]}</span><small>${T.buttons[k][1]}</small></button>`).join('');
   $('#s-clash').classList.toggle('picked', !!c.chosen);
   $('#c-wait').innerHTML = c.chosen ? `<div class="muted small caps">Hai scelto</div><div class="big">${T.buttons[c.chosen]?.[0] || c.chosen}</div><p>Il destino si deciderà sullo schermo grande.</p>` : '';

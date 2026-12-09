@@ -5,7 +5,7 @@ Gioco di sopravvivenza **narrativo e interattivo** per serate tra amici. Ventiqu
 - Da **1 a 12 giocatori veri**, gli altri tributi sono gestiti dal gioco.
 - **Turni simultanei**: tutti scelgono insieme, il timer si ferma appena hanno scelto tutti.
 - **Scontri faccia a faccia**: attacca, fuggi o proponi un'alleanza, scelti in contemporanea.
-- **Alleanze vere**: chat segreta tra alleati, oggetti da passarsi, e le scelte Proteggi e Aiuta ad attaccare.
+- **Alleanze di gruppo** fino a 4 persone: chat segreta, oggetti da passarsi, e alleati che decidono se difenderti, aiutarti ad attaccare, fuggire o tradirti.
 - **Mappa dell'arena** animata, giorno e notte, zone che si sigillano, eventi improvvisi.
 - Chi viene eliminato può scatenare fino a quattro **eventi dell'arena** (2 naturali, 2 ibridi) in una zona a scelta e mandare regali ai sopravvissuti come **sponsor**.
 - Funziona **in locale**, senza internet e senza account.
@@ -125,7 +125,7 @@ Per chiudere il gioco premi `Ctrl+C` nel terminale.
 1. **Primo turno**: sulla mappa del telefono vedi solo dove sei. Resta dove sei oppure tocca una zona vicina (o il suo nome) per spostarti.
 2. **Secondo turno**: vedi chi c'è nella tua zona. Interagisci con l'ambiente (cerca risorse, riposa e nasconditi) oppure scegli **una** persona e decidi se **attaccarla** o **proporle un'alleanza**. Il primo giorno decidi invece se correre al Monolite, arraffare qualcosa ai margini o fuggire subito.
 3. Se qualcuno ti attacca puoi **rispondere** o **fuggire**; se ti propone un'alleanza puoi accettare, rifiutare o tradire.
-4. Con un alleato vivo, durante le scelte compare il riquadro **La tua alleanza**: una chat segreta e il passaggio di oggetti (armi, kit, razioni) se siete nella stessa zona. Nel secondo turno, toccando l'alleato, puoi scegliere **Proteggi** (se lo attaccano combatti tu al suo posto) o **Aiuta ad attaccare** (se attacca qualcuno, combatti al suo fianco).
+4. **Alleanze**: si possono ricevere più proposte nello stesso turno e, se le accetti, i gruppi si uniscono (massimo 4 persone). Durante le scelte il riquadro **La tua alleanza** offre una chat segreta di gruppo e il passaggio gratuito di oggetti agli alleati nella tua zona. Se un alleato nella tua zona viene attaccato, a fine turno scegli **Difendi**, **Fuggi** o **Tradisci**; se è lui ad attaccare, scegli **Aiuta**, **Fuggi** o **Tradisci**.
 5. Guardate la **cronaca** sullo schermo grande: possono capitare eventi naturali o attacchi di ibridi. Il tuo telefono ti dice che sei morto solo quando lo annuncia il narratore. L'uccisione più feroce della fase si vede in un filmato 3D a schermo intero, al rallentatore e con sangue, con una scena diversa per arma (e una spinta nel burrone se succede tra picchi, canyon o ghiacci); tocca lo schermo per saltarlo. A fine fase la **kill cam** mostra i caduti uno alla volta.
 6. Alla fine di ogni fase compare il **resoconto** con tutto quello che è successo: rileggetelo con calma: si va avanti quando tutti i giocatori (anche gli eliminati) premono **PRONTO** sul telefono. Chi gioca senza telefoni preme **Continua** (o Invio) sul computer.
 

@@ -7,7 +7,7 @@ import {
   PLAYER_COLORS, MAX_HUMANS, TOTAL_TRIBUTES, STAT_KEYS, STAT_POINTS, STAT_MIN, STAT_MAX,
   FIRST_NAMES_M, FIRST_NAMES_F, SURNAMES,
 } from './data.js';
-import { chooseAction, chooseMove, chooseClash, weaponOf } from './bot.js';
+import { chooseAction, chooseMove, chooseClash, chooseSupport, weaponOf } from './bot.js';
 import * as N from './narrative.js';
 
 // durata: la partita deve chiudersi entro il Giorno 5
@@ -54,9 +54,9 @@ const ACTION_LABELS = {
   resta: { label: 'Resta qui', desc: 'Non ti sposti: rimani nella zona in cui sei.' },
   attacca: { label: 'Attacca', desc: 'Assali questa persona. Potrà rispondere o scappare.' },
   alleanza: { label: 'Proponi un\'alleanza', desc: 'Le chiedi di guardarvi le spalle a vicenda.' },
-  proteggi: { label: 'Proteggi', desc: 'Resti di guardia: se qualcuno attacca questo alleato, ti metti in mezzo tu.' },
-  aiuta: { label: 'Aiuta ad attaccare', desc: 'Se questo alleato attacca qualcuno, combatti al suo fianco.' },
 };
+
+export const MAX_ALLIANCE = 4; // persone al massimo in un'alleanza
 
 const CHAT_MAX = 200; // caratteri per messaggio nella chat tra alleati
 
@@ -382,14 +382,9 @@ export class Game {
     const people = this.peopleNear(t);
     const list = this.finalCall ? [opt('nascondi')] : [opt('cerca'), opt('nascondi')];
     if (people.length) list.push(opt('attacca', { people }));
-    const allyable = people.filter((p) => !p.ally);
+    // alleanza solo se i due gruppi insieme non superano MAX_ALLIANCE persone
+    const allyable = people.filter((p) => !p.ally && this.groupOf(t).length + this.groupOf(this.byId(p.id)).length <= MAX_ALLIANCE);
     if (allyable.length && !this.finalCall) list.push(opt('alleanza', { people: allyable }));
-    // con un alleato nella stessa zona: proteggerlo o attaccare insieme a lui
-    const friends = people.filter((p) => p.ally);
-    if (friends.length && !this.finalCall) {
-      list.push(opt('proteggi', { people: friends }));
-      list.push(opt('aiuta', { people: friends }));
-    }
     return list;
   }
 
@@ -419,6 +414,28 @@ export class Game {
   // ---------- alleanze: chat e passaggio di oggetti (solo nella fase decisionale) ----------
   livingAllies(t) {
     return t.allies.map((a) => this.byId(a)).filter((x) => x && x.alive);
+  }
+
+  // l'alleanza di t (t compreso): le alleanze sono gruppi in cui ognuno è alleato di tutti
+  groupOf(t) {
+    return [t, ...this.livingAllies(t)];
+  }
+
+  // unisce i gruppi di a e b; false se insieme supererebbero MAX_ALLIANCE persone
+  mergeAlliance(a, b) {
+    const group = [...new Set([...this.groupOf(a), ...this.groupOf(b)])];
+    if (group.length > MAX_ALLIANCE) return false;
+    for (const m of group) m.allies = group.filter((x) => x !== m).map((x) => x.id);
+    return group;
+  }
+
+  // t esce dalla propria alleanza (tradimento o attacco a un alleato)
+  leaveAlliance(t) {
+    for (const aid of t.allies) {
+      const a = this.byId(aid);
+      if (a) a.allies = a.allies.filter((x) => x !== t.id);
+    }
+    t.allies = [];
   }
 
   allianceOpen(t) {
@@ -716,26 +733,13 @@ export class Game {
       if (c.action === 'nascondi') P.hiders.add(t.id);
     }
 
-    // alleanze: oggetti passati durante le scelte, chi protegge e chi aiuta ad attaccare
+    // alleanze: oggetti passati durante le scelte
     for (const g of this.gifts) {
       const [a, b] = [this.byId(g.from), this.byId(g.to)];
       this.ev(N.line(rng, 'allyGift', a, b, { item: this.itemName(g.item) }), { ids: [a.id, b.id], kind: 'ally', important: a.isHuman || b.isHuman });
     }
     this.gifts = [];
-    P.guards = new Map(); // protetto -> chi lo protegge
-    P.helpers = new Map(); // chi attacca -> alleati che lo aiutano
-    P.helped = new Set();
-    P.idle = [];
-    if (!bloodbath) {
-      for (const t of order) {
-        const c = this.choices.get(t.id);
-        if (c.action === 'proteggi') {
-          if (!P.guards.has(c.target)) P.guards.set(c.target, t.id);
-          else P.idle.push({ key: 'protectIdle', a: t.id, b: c.target });
-        }
-        if (c.action === 'aiuta') P.helpers.set(c.target, [...(P.helpers.get(c.target) || []), t.id]);
-      }
-    }
+    P.support = []; // alleati che danno man forte in uno scontro: { by, side, foe, used }
 
     // bagno di sangue: bottino al Monolite e ai margini
     if (bloodbath) {
@@ -822,7 +826,10 @@ export class Game {
     }
   }
 
-  // attacchi e proposte d'alleanza scelti nel turno di azione
+  // attacchi e proposte d'alleanza scelti nel turno di azione.
+  // Un attacco occupa entrambi; le proposte d'alleanza no: si possono riceverne più d'una
+  // (X propone a Y mentre Z propone a X) e ognuna chiede una risposta. Se tutte vengono accettate
+  // i gruppi si uniscono, fino a MAX_ALLIANCE persone.
   targetedEncounters() {
     const rng = this.rng;
     const P = this.pending;
@@ -838,26 +845,49 @@ export class Game {
     const intentOf = (a, b) => intents.find((i) => i.a === a && i.b === b);
     // prima le scelte reciproche, poi le altre in ordine casuale
     const ordered = this.shuffle(intents).sort((x, y) => (intentOf(y.b, y.a) ? 1 : 0) - (intentOf(x.b, x.a) ? 1 : 0));
+    const proposals = new Set();
     for (const { a, b, type } of ordered) {
-      if (used.has(a.id)) continue;
       if (b.zone !== a.zone) {
         this.ev(N.line(rng, 'targetGone', a, b), { ids: [a.id, b.id], kind: 'minor', important: a.isHuman });
         continue;
       }
+      const rev = intentOf(b, a);
+      if (type === 'alleanza') {
+        const key = [a.id, b.id].sort().join('-');
+        if (proposals.has(key)) continue;
+        proposals.add(key);
+        if (rev && rev.type === 'alleanza') {
+          this.clashes.push({ a: a.id, b: b.id, choices: { [a.id]: 'alleanza', [b.id]: 'alleanza' }, mode: 'mutual', human: false });
+          continue;
+        }
+        if (rev) continue; // b attacca a: se ne occupa l'attacco
+        const clash = { a: a.id, b: b.id, choices: { [a.id]: 'alleanza' }, mode: 'proposal' };
+        if (!b.isHuman) clash.choices[b.id] = chooseClash(this, b, a, rng, 'proposal');
+        clash.human = b.isHuman;
+        this.clashes.push(clash);
+        continue;
+      }
+      // attacco
+      if (used.has(a.id)) continue;
       if (used.has(b.id)) {
         this.ev(N.line(rng, 'targetBusy', a, b), { ids: [a.id, b.id], kind: 'minor', important: a.isHuman || b.isHuman });
         continue;
       }
-      const rev = intentOf(b, a);
       used.add(a.id);
       used.add(b.id);
       P.foundSomeone.add(a.id);
-      if (rev) {
-        // si sono scelti a vicenda: nessuna domanda, si va dritti all'esito
-        this.clashes.push({ a: a.id, b: b.id, choices: { [a.id]: type, [b.id]: rev.type }, mode: 'mutual', human: false });
+      // chi attacca un proprio alleato esce dall'alleanza
+      if (a.allies.includes(b.id)) {
+        this.leaveAlliance(a);
+        this.ev(N.line(rng, 'allyTurn', a, b), { ids: [a.id, b.id], kind: 'fight', important: true });
+      }
+      if (rev && rev.type === 'attacca') {
+        this.clashes.push({ a: a.id, b: b.id, choices: { [a.id]: 'attacca', [b.id]: 'attacca' }, mode: 'mutual', human: false });
+        this.supportClashes(a, b, 'assist');
+        this.supportClashes(b, a, 'assist');
         continue;
       }
-      if (type === 'attacca' && P.hiders.has(b.id) && !this.finalCall) {
+      if (P.hiders.has(b.id) && !this.finalCall) {
         const hide = 0.1 + b.stats.furtivita * 0.07 + ZONE_BY_ID[b.zone].cover * 0.05 + (this.time === 'notte' ? 0.1 : 0);
         if (this.r() < hide) {
           used.delete(b.id);
@@ -865,11 +895,12 @@ export class Game {
           continue;
         }
       }
-      const mode = type === 'attacca' ? 'attacked' : 'proposal';
-      const clash = { a: a.id, b: b.id, choices: { [a.id]: type }, mode };
-      if (!b.isHuman) clash.choices[b.id] = chooseClash(this, b, a, rng, mode);
+      const clash = { a: a.id, b: b.id, choices: { [a.id]: 'attacca' }, mode: 'attacked' };
+      if (!b.isHuman) clash.choices[b.id] = chooseClash(this, b, a, rng, 'attacked');
       clash.human = b.isHuman;
       this.clashes.push(clash);
+      this.supportClashes(a, b, 'assist');
+      this.supportClashes(b, a, 'defend');
     }
     // richiamo finale: non ci si può più nascondere, chi è rimasto libero si trova faccia a faccia
     if (this.finalCall) {
@@ -882,6 +913,41 @@ export class Game {
         clash.human = a.isHuman || b.isHuman;
         this.clashes.push(clash);
       }
+    }
+  }
+
+  // gli alleati di `ally` nella sua stessa zona decidono se dargli man forte contro `foe`:
+  // mode 'defend' (ally è attaccato: difendi, fuggi, tradisci) o 'assist' (ally attacca: aiuta, fuggi, tradisci)
+  supportClashes(ally, foe, mode) {
+    if (this.finalCall || this.isBloodbath()) return;
+    for (const h of this.livingAllies(ally)) {
+      if (h.zone !== ally.zone || h.id === foe.id || foe.allies.includes(h.id)) continue;
+      const clash = { a: h.id, b: ally.id, foe: foe.id, mode, support: true, choices: { [ally.id]: '-' } };
+      if (!h.isHuman) clash.choices[h.id] = chooseSupport(this, h, ally, foe, this.rng, mode);
+      clash.human = h.isHuman;
+      this.clashes.push(clash);
+    }
+  }
+
+  // applica le scelte degli alleati prima degli scontri: chi fugge si allontana, chi tradisce
+  // esce dall'alleanza e si schiera con l'avversario, gli altri combattono a fianco dell'alleato
+  applySupport(c) {
+    const rng = this.rng;
+    const [h, ally, foe] = [this.byId(c.a), this.byId(c.b), this.byId(c.foe)];
+    if (!h.alive || !ally.alive || !foe.alive) return;
+    const choice = c.choices[h.id];
+    const imp = h.isHuman || ally.isHuman || foe.isHuman;
+    const vars = { C: `[[${foe.id}]]` };
+    if (choice === 'fuggi') {
+      const z = this.safeExitFrom(h.zone);
+      const moves = this.moveTo(h, z);
+      this.ev(N.line(rng, c.mode === 'defend' ? 'supportFleeDefend' : 'supportFleeAssist', h, ally, vars), { ids: [h.id, ally.id, foe.id], moves, kind: 'ally', important: imp });
+    } else if (choice === 'tradisci') {
+      this.leaveAlliance(h);
+      this.ev(N.line(rng, 'supportBetray', h, ally, vars), { ids: [h.id, ally.id, foe.id], kind: 'ally', important: true });
+      this.pending.support.push({ by: h.id, side: foe.id, foe: ally.id, traitor: true });
+    } else {
+      this.pending.support.push({ by: h.id, side: ally.id, foe: foe.id, mode: c.mode });
     }
   }
 
@@ -994,6 +1060,8 @@ export class Game {
 
   // risposte possibili: a chi è attaccato rispondi/scappa, a chi riceve una proposta accetta/rifiuta/tradisci
   clashOptions(clash) {
+    if (clash.mode === 'defend') return ['difendi', 'fuggi', 'tradisci'];
+    if (clash.mode === 'assist') return ['aiuta', 'fuggi', 'tradisci'];
     if (clash.mode === 'attacked') return ['attacca', 'fuggi'];
     if (clash.mode === 'proposal') return ['alleanza', 'fuggi', 'attacca'];
     return ['attacca', 'fuggi', 'alleanza'];
@@ -1009,27 +1077,30 @@ export class Game {
     const P = this.pending;
     // scelte automatiche per chi non ha risposto
     for (const c of this.clashes) {
+      if (c.support) {
+        if (!c.choices[c.a]) c.choices[c.a] = chooseSupport(this, this.byId(c.a), this.byId(c.b), this.byId(c.foe), rng, c.mode);
+        continue;
+      }
       for (const [me, other] of [[c.a, c.b], [c.b, c.a]]) {
         if (!c.choices[me]) c.choices[me] = chooseClash(this, this.byId(me), this.byId(other), rng, c.mode);
       }
     }
+    P.support = P.support || [];
+    for (const c of this.clashes) if (c.support) this.applySupport(c);
     for (const c of this.clashes) {
+      if (c.support) continue;
       const a = this.byId(c.a);
       const b = this.byId(c.b);
       if (!a.alive || !b.alive) continue;
       this.resolveEncounter(a, b, c.choices[a.id], c.choices[b.id]);
     }
-
-    // alleati rimasti di guardia o pronti ad aiutare senza che servisse
-    const idle = [...(P.idle || [])];
-    for (const [who, by] of P.guards || []) idle.push({ key: 'protectIdle', a: by, b: who });
-    for (const [who, list] of P.helpers || []) for (const h of list) if (!P.helped?.has(h)) idle.push({ key: 'helpIdle', a: h, b: who });
-    for (const { key, a, b } of idle) {
-      const [x, y] = [this.byId(a), this.byId(b)];
-      if (x?.alive && y?.alive) this.ev(N.line(rng, key, x, y), { ids: [x.id, y.id], kind: 'minor', important: x.isHuman || y.isHuman, group: key });
+    // alleati pronti a combattere quando lo scontro non c'è stato (l'altro è fuggito, si è nascosto…)
+    for (const s of P.support) {
+      if (s.used || s.traitor) continue;
+      const [h, x] = [this.byId(s.by), this.byId(s.side)];
+      if (h.alive && x.alive) this.ev(N.line(rng, s.mode === 'defend' ? 'protectIdle' : 'helpIdle', h, x), { ids: [h.id, x.id], kind: 'minor', important: h.isHuman || x.isHuman, group: s.mode === 'defend' ? 'protectIdle' : 'helpIdle' });
     }
-    if (P.guards) P.guards.clear();
-    if (P.helpers) P.helpers.clear();
+    P.support = [];
 
     // fine del bagno di sangue: chi è al Monolite ai margini si disperde
     if (this.isBloodbath()) {
@@ -1144,11 +1215,23 @@ export class Game {
         this.ev(N.line(rng, 'allyRefused', prop, fug), { ids: [prop.id, fug.id], kind: 'minor', important: imp });
         break;
       }
-      case 'alleanza+alleanza':
-        a.allies.push(b.id);
-        b.allies.push(a.id);
-        this.ev(N.line(rng, 'allyFormed', a, b), { ids, kind: 'ally', important: true, formed: true });
+      case 'alleanza+alleanza': {
+        if (a.allies.includes(b.id)) break; // già nella stessa alleanza (gruppi uniti da un'altra proposta)
+        const before = [this.groupOf(a).length, this.groupOf(b).length];
+        const group = this.mergeAlliance(a, b);
+        if (!group) {
+          this.ev(N.line(rng, 'allyFull', a, b), { ids, kind: 'minor', important: imp });
+          break;
+        }
+        if (group.length <= 2) {
+          this.ev(N.line(rng, 'allyFormed', a, b), { ids, kind: 'ally', important: true, formed: true });
+        } else {
+          // un gruppo si allarga: chi entra raggiunge l'alleanza dell'altro
+          const [newbie, host] = before[0] <= before[1] ? [a, b] : [b, a];
+          this.ev(N.line(rng, 'allyJoined', newbie, host, { L: N.joinList(group.map((m) => `[[${m.id}]]`)) }), { ids: group.map((m) => m.id), kind: 'ally', important: true, formed: true });
+        }
         break;
+      }
       default:
         break;
     }
@@ -1156,8 +1239,7 @@ export class Game {
 
   combatPower(t, foe) {
     const w = weaponOf(t);
-    const allies = t.allies.map((id) => this.byId(id)).filter((x) => x && x.alive && x.zone === t.zone && x.id !== foe.id);
-    return t.stats.forza * 2 + t.stats.agilita + (w ? w.power : 0) + t.hp / 25 + Math.min(4, allies.length * 2) + this.r() * 6;
+    return t.stats.forza * 2 + t.stats.agilita + (w ? w.power : 0) + t.hp / 25 + this.r() * 6;
   }
 
   weaponPhrase(w) {
@@ -1167,44 +1249,27 @@ export class Game {
     return ` brandendo ${w.name}`;
   }
 
-  // l'alleato che protegge def (nella stessa zona, vivo, non l'aggressore); la protezione vale una volta
-  guardOf(def, att) {
-    const id = this.pending?.guards?.get(def.id);
-    if (!id) return null;
-    const g = this.byId(id);
-    if (!g || !g.alive || g.zone !== def.zone || g.id === att.id || !def.alive) return null;
-    this.pending.guards.delete(def.id);
-    return g;
-  }
-
-  // alleati che aiutano att ad attaccare def (nella stessa zona e vivi)
-  helpersOf(att, def) {
-    const list = this.pending?.helpers?.get(att.id) || [];
-    return list.map((id) => this.byId(id)).filter((h) => h && h.alive && h.zone === att.zone && h.id !== def.id);
-  }
-
-  fight(att, def, { defPenalty = 0, attNoDamage = false, guarded = false } = {}) {
+  // alleati (o traditori) che combattono a fianco di `who` contro `foe` in questo scontro
+  backupFor(who, foe) {
     const rng = this.rng;
-    // un alleato di guardia si mette in mezzo e combatte al posto di def
-    const guard = guarded ? null : this.guardOf(def, att);
-    if (guard) {
-      this.ev(N.line(rng, 'protect', guard, def, { C: `[[${att.id}]]` }), { ids: [guard.id, def.id, att.id], kind: 'ally', important: true });
-      return this.fight(att, guard, { defPenalty: -2, guarded: true });
-    }
-    // alleati che danno man forte a chi attacca (anche a def, se aveva scelto di attaccare att)
-    const defAttacks = this.choices.get(def.id)?.action === 'attacca' && this.choices.get(def.id)?.target === att.id;
-    const backup = (who, foe) => {
-      const helpers = this.helpersOf(who, foe);
-      for (const h of helpers) {
-        this.pending.helped.add(h.id);
-        this.ev(N.line(rng, 'help', h, who, { C: `[[${foe.id}]]` }), { ids: [h.id, who.id, foe.id], kind: 'ally', important: h.isHuman || who.isHuman || foe.isHuman });
+    let bonus = 0;
+    for (const s of this.pending?.support || []) {
+      if (s.used || s.side !== who.id || s.foe !== foe.id) continue;
+      const h = this.byId(s.by);
+      if (!h.alive || h.zone !== who.zone) continue;
+      s.used = true;
+      bonus += 3;
+      if (!s.traitor) {
+        this.ev(N.line(rng, s.mode === 'defend' ? 'protect' : 'help', h, who, { C: `[[${foe.id}]]` }), { ids: [h.id, who.id, foe.id], kind: 'ally', important: h.isHuman || who.isHuman || foe.isHuman });
       }
-      return Math.min(6, helpers.length * 3);
-    };
-    const helpA = backup(att, def);
-    const helpD = defAttacks ? backup(def, att) : 0;
-    const pa = this.combatPower(att, def) + helpA;
-    const pb = this.combatPower(def, att) - defPenalty + helpD;
+    }
+    return Math.min(9, bonus);
+  }
+
+  fight(att, def, { defPenalty = 0, attNoDamage = false } = {}) {
+    const rng = this.rng;
+    const pa = this.combatPower(att, def) + this.backupFor(att, def);
+    const pb = this.combatPower(def, att) - defPenalty + this.backupFor(def, att);
     const imp = att.isHuman || def.isHuman;
     const diff = Math.abs(pa - pb);
     if (diff < 1.5 && !attNoDamage && !this.finalCall) {
@@ -1245,13 +1310,6 @@ export class Game {
 
   chase(att, fug) {
     const rng = this.rng;
-    // chi protegge chi scappa copre la fuga e affronta l'inseguitore
-    const guard = this.guardOf(fug, att);
-    if (guard) {
-      this.ev(N.line(rng, 'protectFlee', guard, fug, { C: `[[${att.id}]]` }), { ids: [guard.id, fug.id, att.id], kind: 'ally', important: true });
-      this.fight(att, guard, { defPenalty: -2, guarded: true });
-      return;
-    }
     const w = weaponOf(att);
     const esc = fug.stats.agilita * 2 + fug.stats.furtivita + ZONE_BY_ID[fug.zone].cover + this.r() * 6 - 2;
     const ch = att.stats.agilita * 2 + att.stats.ingegno + (w?.ranged ? 3 : 0) + this.r() * 6;
@@ -1535,7 +1593,7 @@ export class Game {
       finalCall: this.finalCall,
       recap: this.recapStatus(),
       bloodbath: this.isBloodbath(),
-      clashes: this.clashes.map((c) => ({ a: c.a, b: c.b, human: c.human, done: !!(c.choices[c.a] && c.choices[c.b]) })),
+      clashes: this.clashes.map((c) => ({ a: c.a, b: c.support ? c.foe : c.b, ally: c.support ? c.b : null, mode: c.mode, human: c.human, done: !!(c.choices[c.a] && c.choices[c.b]) })),
       narration: this.phase === 'narration' ? this.narration : null,
       winnerId: this.winnerId,
       version: this.version,
@@ -1545,11 +1603,16 @@ export class Game {
   playerView(id) {
     const t = this.byId(id);
     if (!t) return null;
-    const clash = this.phase === 'clash' ? this.clashes.find((c) => c.a === id || c.b === id) : null;
+    // prima le decisioni ancora da prendere (si possono avere più proposte o più alleati da aiutare), poi l'ultima presa
+    const mine = this.phase === 'clash' ? this.clashes.filter((c) => c.a === id || (c.b === id && !c.support)) : [];
+    const clash = mine.find((c) => !c.choices[id]) || mine[mine.length - 1] || null;
     let clashView = null;
     if (clash) {
-      const opp = this.byId(clash.a === id ? clash.b : clash.a);
+      const opp = this.byId(clash.support ? clash.foe : clash.a === id ? clash.b : clash.a);
+      const ally = clash.support ? this.byId(clash.b) : null;
       clashView = {
+        left: mine.filter((c) => !c.choices[id]).length, // decisioni ancora da prendere
+        ally: ally ? { name: fullName(ally), color: ally.isHuman ? ally.color : null, avatar: this.publicTribute(ally).avatar } : null,
         mode: clash.mode,
         attacker: clash.a !== id,
         options: this.clashOptions(clash),

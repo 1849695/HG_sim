@@ -275,10 +275,11 @@ function renderOverlay() {
     const rows = s.clashes.filter((c) => c.human).map((c) => {
       const a = byId(c.a);
       const b = byId(c.b);
+      if (c.ally) return `<div class="clash-row ${c.done ? 'done' : ''}"><span>${renderNames(`[[${a.id}]]`, byId)}</span><span class="vs">${c.mode === 'defend' ? '🛡' : '🗡'}</span><span>${renderNames(`[[${c.ally}]]`, byId)}</span></div>`;
       return `<div class="clash-row ${c.done ? 'done' : ''}"><span>${renderNames(`[[${a.id}]]`, byId)}</span><span class="vs">⚔</span><span>${renderNames(`[[${b.id}]]`, byId)}</span></div>`;
     }).join('');
     ov.innerHTML = `<div class="ov-card"><div class="ov-title" style="color:#ffb4a6">Faccia a faccia</div>
-      <div class="ov-sub">Chi è stato attaccato decide se rispondere o scappare, chi riceve una proposta se accettarla. In segreto.</div><div class="clash-list">${rows}</div></div>`;
+      <div class="ov-sub">Chi è stato attaccato decide se rispondere o scappare, chi riceve una proposta se accettarla, gli alleati se dare man forte. In segreto.</div><div class="clash-list">${rows}</div></div>`;
   } else {
     ov.innerHTML = '';
   }

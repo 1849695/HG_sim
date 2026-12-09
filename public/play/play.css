@@ -236,3 +236,4 @@ input:focus { outline: none; border-color: var(--gold); }
 .ally-form input { flex: 1; min-width: 0; }
 .ally-form .btn { padding: 10px 16px; font-size: .95rem; }
 .chat-jump { cursor: pointer; color: #bfe8bb; font: inherit; font-size: .75rem; }
+.oally { margin-top: 8px; font-size: .9rem; opacity: .9; }
