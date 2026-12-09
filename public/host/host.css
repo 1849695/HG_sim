@@ -657,3 +657,11 @@ body.night .sum-head h2 { color: #e6ebf6; }
   .lobby-controls { padding: 1.4vh 2.5vw 1.6vh; }
 }
 @media (max-width: 1500px) { .lobby-voice > select { max-width: 150px; } .rules { width: 400px; } .rules-sum { font-size: 12px; } }
+/* i 12 settori riempiono sempre tutto il pannello: le righe si allungano e il contenuto resta centrato */
+.sectors, .sectors[class] { grid-template-rows: repeat(3, minmax(min-content, 1fr)) !important; grid-auto-rows: unset !important; align-content: stretch; }
+.sector { justify-content: center; gap: 8px; }
+.sector-head { margin-bottom: 2px; }
+.slot { min-height: 40px; }
+@media (max-height: 860px) { .slot { min-height: 32px; } .sector { gap: 4px; } }
+/* il QR resta centrato nel suo pannello */
+.join-card { justify-content: center; }
