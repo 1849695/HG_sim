@@ -141,10 +141,7 @@ function renderLobby() {
   const humans = state.tributes.filter((t) => t.isHuman);
   $('#humans-count').textContent = humans.length;
   $('#tribute-count').textContent = state.tributes.length;
-  $('#action-seconds').value = state.settings.actionSeconds;
-  $('#clash-seconds').value = state.settings.clashSeconds;
-  $('#difficulty').value = state.settings.difficulty || 'normale';
-  $('#events').value = state.settings.events || 'medi';
+  renderRules();
   const html = info.sectors.map((sec) => {
     const members = state.tributes.filter((t) => t.sector === sec.id);
     const slots = [0, 1].map((i) => {
@@ -183,10 +180,30 @@ $('#add-bot').addEventListener('submit', (e) => {
 $('#fill').onclick = () => send('host:fill');
 $('#clear-names').onclick = () => send('host:clear-names');
 $('#random-sectors').onclick = () => send('host:random-sectors');
-$('#action-seconds').onchange = (e) => send('host:settings', { actionSeconds: e.target.value });
-$('#clash-seconds').onchange = (e) => send('host:settings', { clashSeconds: e.target.value });
-$('#difficulty').onchange = (e) => send('host:settings', { difficulty: e.target.value });
-$('#events').onchange = (e) => send('host:settings', { events: e.target.value });
+// tendina delle regole: pulsanti a scelta singola per ogni impostazione
+const fmtSec = (v) => (v >= 60 ? (v % 60 ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}` : `${v / 60} min`) : `${v} s`);
+function renderRules() {
+  const st = state.settings;
+  const cur = { actionSeconds: st.actionSeconds, clashSeconds: st.clashSeconds, difficulty: st.difficulty || 'normale', events: st.events || 'medi' };
+  for (const seg of $$('.seg')) {
+    for (const b of seg.children) b.classList.toggle('sel', String(cur[seg.dataset.setting]) === b.dataset.v);
+  }
+  const cap = (x) => x[0].toUpperCase() + x.slice(1);
+  $('#rules-sum').textContent = `${fmtSec(Number(cur.actionSeconds))} · ${fmtSec(Number(cur.clashSeconds))} · ${cap(cur.difficulty)} · Eventi ${cur.events}`;
+}
+$('#rules-body').addEventListener('click', (e) => {
+  const b = e.target.closest('.seg button');
+  if (!b) return;
+  const key = b.parentElement.dataset.setting;
+  send('host:settings', { [key]: b.dataset.v });
+});
+function setRulesOpen(open) {
+  $('#rules-body').hidden = !open;
+  $('#rules').classList.toggle('open', open);
+  $('#rules-toggle').setAttribute('aria-expanded', String(open));
+}
+$('#rules-toggle').onclick = () => setRulesOpen($('#rules-body').hidden);
+document.addEventListener('click', (e) => { if (!e.target.closest('#rules') && !$('#rules-body').hidden) setRulesOpen(false); });
 $('#start').onclick = () => {
   ac(); // sblocca l'audio con il clic
   const notReady = state.tributes.filter((t) => t.isHuman && !t.ready);
