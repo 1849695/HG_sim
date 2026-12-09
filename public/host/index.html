@@ -74,42 +74,48 @@
 
   <!-- PARTITA -->
   <section id="arena" class="screen">
+    <svg class="sky-arc" id="sky-arc" viewBox="0 0 1600 170" preserveAspectRatio="none" aria-hidden="true">
+      <path id="arc-path" class="arc-rest" d="M140 150 Q800 -110 1460 150"/>
+      <path id="arc-done" class="arc-done" d="M140 150 Q800 -110 1460 150"/>
+      <circle id="arc-halo" class="arc-halo" r="30" cx="140" cy="150"/>
+      <circle id="arc-sun" class="arc-sun" r="17" cx="140" cy="150"/>
+    </svg>
+    <div class="arc-label left" id="arc-from">Alba</div>
+    <div class="arc-label right" id="arc-to">Tramonto</div>
     <header class="hud">
       <div class="hud-left">
         <div class="phase-title" id="phase-title">Giorno 1</div>
-        <div class="phase-sub" id="phase-sub"></div>
+        <div class="phase-sub"><i class="live"></i><span id="phase-sub"></span></div>
       </div>
-      <div class="hud-center" id="hud-status"></div>
       <div class="hud-right">
-        <div class="alive"><span id="alive-count">24</span><small>in vita</small></div>
+        <div class="counts"><b id="alive-count">24</b><small>vivi</small><b class="red" id="dead-count">0</b><small>caduti</small></div>
         <div class="timer" id="timer">
           <svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="timer-bar" cx="60" cy="60" r="52"/></svg>
           <span id="timer-text">--</span>
         </div>
         <div class="hud-buttons">
-          <button class="speed-btn" id="btn-speed" title="Velocità della cronaca">Cronaca: normale</button>
+          <button class="icon-btn speed-btn" id="btn-speed" title="Velocità della cronaca">1×</button>
           <button class="icon-btn" id="btn-audio" title="Musica ed effetti">♪</button>
           <button class="icon-btn" id="btn-voice" title="Voce narrante">🗣</button>
           <button class="icon-btn" id="btn-skip" title="Salta / avanti">»</button>
-          <button class="icon-btn" id="btn-end" title="Vai alla fine della partita">⏭</button>
+          <button class="icon-btn red" id="btn-end" title="Vai alla fine della partita">⏭</button>
         </div>
       </div>
     </header>
 
     <div class="stage">
+      <div class="story"><div id="current" class="current"></div></div>
       <div class="map-wrap">
         <svg id="map"></svg>
-        <div id="map-overlay" class="map-overlay"></div>
       </div>
-      <aside class="side">
-        <div class="chronicle">
-          <div class="chron-head">Cronaca</div>
-          <div id="current" class="current"></div>
-          <div id="feed" class="feed"></div>
-        </div>
-        <div id="roster" class="roster"></div>
-      </aside>
+      <div class="side-cards" id="side-cards"></div>
+      <div id="map-overlay" class="map-overlay"></div>
     </div>
+
+    <footer class="registro">
+      <div class="reg-label">Registro</div>
+      <div class="reg-track"><div id="feed" class="feed"></div></div>
+    </footer>
 
     <div id="memorial" class="memorial"></div>
     <div id="killcam" class="killcam"></div>
@@ -119,9 +125,8 @@
 
   <!-- FINE -->
   <section id="ended" class="screen">
-    <div class="winner-card" id="winner"></div>
-    <div class="ranking" id="ranking"></div>
-    <button class="btn gold" id="new-game">Nuova partita</button>
+    <div class="end-left"><div class="winner-card" id="winner"></div><button class="btn gold" id="new-game">Nuova partita</button></div>
+    <div class="end-right"><div class="rank-head">Classifica finale</div><div class="ranking" id="ranking"></div></div>
   </section>
 
   <div class="endgame" id="endgame" hidden>

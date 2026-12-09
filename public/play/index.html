@@ -10,16 +10,19 @@
 </head>
 <body>
   <main id="app">
-    <div class="screen" id="s-loading"><div class="center"><div class="logo">Arena</div><p class="muted">Connessione…</p></div></div>
+    <div class="screen" id="s-loading"><div class="brand"><div class="logo">Arena</div><p class="tagline">Connessione<span class="dots">…</span></p></div></div>
 
     <div class="screen" id="s-join">
-      <div class="logo">Arena</div>
-      <p class="tagline">I Giochi dei Ventiquattro</p>
-      <form id="join-form" class="card" autocomplete="off">
-        <label>Nickname<input name="name" maxlength="20" required autocapitalize="words" placeholder="Come vuoi farti chiamare"></label>
+      <div class="brand">
+        <div class="eyebrow">Velaria · I Giochi dei Ventiquattro</div>
+        <div class="logo">Arena</div>
+        <p class="tagline">Un solo superstite. Il racconto scorre sullo schermo grande.</p>
+      </div>
+      <form id="join-form" class="join" autocomplete="off">
+        <label>Come vuoi farti chiamare?<input name="name" maxlength="20" required autocapitalize="words" placeholder="Il tuo nickname"></label>
         <button class="btn gold" type="submit">Entra nell'arena</button>
+        <p class="muted small center-text">Il tuo nickname comparirà sullo schermo grande e nel racconto.</p>
       </form>
-      <p class="muted small center-text">Il tuo nickname comparirà sullo schermo grande e nel racconto.</p>
     </div>
 
     <div class="screen" id="s-stats">
@@ -44,45 +47,43 @@
         </div>
       </div>
       <div class="card">
-        <h2>Le tue doti</h2>
-        <p class="muted small">Distribuisci <b id="points-total"></b> punti. Ogni dote va da 1 a 5.</p>
-        <div id="stat-rows"></div>
-        <div class="points-left">Punti rimasti: <b id="points-left">0</b></div>
+        <div class="points-head">
+          <div><h2>Le tue doti</h2><p class="muted small">Distribuisci <b id="points-total"></b> punti, da 1 a 5 per dote.</p></div>
+          <div class="points-left" id="points-box"><b id="points-left">0</b><span>punti rimasti</span></div>
+        </div>
+        <div id="stat-rows" class="options"></div>
         <button class="btn gold" id="stats-confirm">Conferma</button>
-        <p class="ready-note" id="ready-note">Pronto. Aspetta che lo schermo principale avvii i Giochi.</p>
+        <p class="ready-note" id="ready-note">✓ Pronto. Aspetta che lo schermo principale avvii i Giochi.</p>
       </div>
     </div>
 
     <div class="screen" id="s-game">
-      <header class="topbar">
-        <div><div class="phase" id="g-phase"></div><div class="muted small" id="g-zone"></div></div>
-        <div class="timer" id="g-timer">--</div>
+      <header class="hud">
+        <div class="hud-top">
+          <div class="hud-phase"><div class="phase" id="g-phase"></div><div class="turn" id="g-turn"></div></div>
+          <svg class="arc" width="130" height="38" viewBox="0 0 130 38" aria-hidden="true"><path d="M6 34 Q65 -14 124 34"/><circle class="glow" id="g-glow" r="10" cx="6" cy="34"/><circle class="sun" id="g-sun" r="5.5" cx="6" cy="34"/></svg>
+          <div class="timer" id="g-timer">--</div>
+        </div>
+        <div class="status" id="g-status"></div>
       </header>
-      <div class="status card" id="g-status"></div>
-      <div id="g-main"></div>
-      <section class="card ally-card" id="g-ally" hidden></section>
+      <div id="g-main" class="step-card"></div>
       <details class="card report" id="g-report"><summary>Cosa ti è successo</summary><div id="g-report-body"></div></details>
     </div>
 
     <div class="screen" id="s-clash">
-      <div class="clash-top">
-        <div class="timer big" id="c-timer">--</div>
-        <div class="clash-eyebrow">Faccia a faccia</div>
-        <div class="opp" id="c-opp"></div>
-      </div>
-      <div class="clash-buttons" id="c-buttons">
-        <button class="cbtn attack" data-c="attacca"><span>Attacca</span><small>Conta la Forza e l'arma</small></button>
-        <button class="cbtn flee" data-c="fuggi"><span>Fuggi</span><small>Conta l'Agilità</small></button>
-        <button class="cbtn ally" data-c="alleanza"><span>Proponi alleanza</span><small>Solo se lo vuole anche l'altro</small></button>
-      </div>
+      <div class="ring"><svg width="100" height="100" viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="pr" id="c-ring" cx="50" cy="50" r="42"/></svg><span id="c-timer">--</span></div>
+      <div class="clash-eyebrow">Faccia a faccia</div>
+      <div class="opp" id="c-opp"></div>
+      <div class="clash-buttons" id="c-buttons"></div>
       <div class="clash-wait" id="c-wait"></div>
     </div>
 
     <div class="screen" id="s-dead">
       <div class="dead-head">
-        <div class="cannon">✕</div>
-        <h1>I tuoi Giochi finiscono qui</h1>
-        <p class="muted" id="d-place"></p>
+        <div class="dead-face" id="d-face"></div>
+        <h1>I tuoi Giochi<br>finiscono qui</h1>
+        <div class="by" id="d-by"></div>
+        <div class="place-pill" id="d-place"></div>
       </div>
       <div class="card step-card" id="d-summon" hidden></div>
       <div class="card" id="d-sponsor"></div>
@@ -90,20 +91,16 @@
 
     <div class="screen" id="s-ended">
       <div class="center">
-        <div class="muted small caps">I Giochi sono finiti</div>
+        <div class="eyebrow">I Giochi sono finiti</div>
+        <div class="win-face" id="e-face"></div>
         <h1 class="winner" id="e-winner"></h1>
-        <p id="e-me" class="muted"></p>
+        <p id="e-me" class="sub"></p>
+        <div class="end-stats" id="e-stats"></div>
       </div>
     </div>
   </main>
-  <div id="recap" class="recap" hidden>
-    <div class="card">
-      <div class="muted small caps">Fine fase</div>
-      <h2>Resoconto sullo schermo grande</h2>
-      <p class="muted" id="recap-text">Leggi con calma. Quando hai finito premi PRONTO: si va avanti quando sono pronti tutti.</p>
-      <button class="btn gold big" id="recap-ready">PRONTO</button>
-    </div>
-  </div>
+  <section class="ally-screen" id="g-ally" hidden></section>
+  <div id="recap" class="recap" hidden><div class="recap-in" id="recap-in"></div></div>
   <div id="toast" class="toast"></div>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="play.js"></script>

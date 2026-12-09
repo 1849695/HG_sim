@@ -1,6 +1,5 @@
 // Disegno della mappa dell'arena in SVG e posizionamento delle pedine.
 
-import { terrainFilter, drawTerrain, drawBorders } from './terrain.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const C = 500; // centro
@@ -9,19 +8,19 @@ const R1 = 292; // fine anello interno
 const R2 = 470; // fine anello esterno
 
 const BIOMES = {
-  monolite: { fill: '#2a2c33', ink: '#d8b45a' },
-  bosco: { fill: '#21412c', ink: '#3f7a4f' },
-  foresta: { fill: '#152a1d', ink: '#2c5a3b' },
-  fiume: { fill: '#1e4459', ink: '#4f97b8' },
-  lago: { fill: '#173a50', ink: '#3f86ad' },
-  rovine: { fill: '#433d33', ink: '#7c705c' },
-  prati: { fill: '#4a5e2c', ink: '#7c9649' },
-  canneto: { fill: '#45502c', ink: '#7a8a49' },
-  grotte: { fill: '#34313f', ink: '#6a6380' },
-  picchi: { fill: '#3e3532', ink: '#7d6a61' },
-  palude: { fill: '#2e3828', ink: '#5d6f4b' },
-  canyon: { fill: '#5c2f20', ink: '#a85a3a' },
-  ghiaccio: { fill: '#557488', ink: '#a9cde0' },
+  monolite: { fill: '#121419', ink: '#3a3426' },
+  bosco: { fill: '#1b2a20', ink: '#2c4433' },
+  foresta: { fill: '#152119', ink: '#24382a' },
+  fiume: { fill: '#18293a', ink: '#2a4560' },
+  lago: { fill: '#162536', ink: '#284259' },
+  rovine: { fill: '#29251f', ink: '#3f382d' },
+  prati: { fill: '#252b1b', ink: '#3a4428' },
+  canneto: { fill: '#242a1b', ink: '#394227' },
+  grotte: { fill: '#22212b', ink: '#373447' },
+  picchi: { fill: '#28221f', ink: '#3e3430' },
+  palude: { fill: '#1f251c', ink: '#323c2c' },
+  canyon: { fill: '#2e1d16', ink: '#4a2c20' },
+  ghiaccio: { fill: '#233039', ink: '#3a4f5e' },
 };
 
 function el(name, attrs = {}, parent) {
@@ -64,7 +63,7 @@ function patterns(defs) {
   for (const [key, b] of Object.entries(BIOMES)) {
     mk(`tex-${key}`, 40, (p) => {
       el('rect', { width: 40, height: 40, fill: b.fill }, p);
-      const ink = { stroke: b.ink, fill: 'none', 'stroke-width': 1.4, opacity: 0.55 };
+      const ink = { stroke: b.ink, fill: 'none', 'stroke-width': 1.4, opacity: 0.8 };
       switch (key) {
         case 'bosco': case 'foresta':
           el('path', { d: 'M10 26 l6 -12 l6 12 z M28 36 l5 -10 l5 10 z', fill: b.ink, opacity: 0.6 }, p);
@@ -141,17 +140,26 @@ export class ArenaMap {
     const clip = el('clipPath', { id: 'arenaClip' }, defs);
     el('circle', { cx: C, cy: C, r: R2 }, clip);
 
-    // anello di energia esterno
-    el('circle', { cx: C, cy: C, r: R2 + 14, fill: 'none', stroke: 'rgba(216,180,90,0.18)', 'stroke-width': 2, 'stroke-dasharray': '2 10' }, s);
-    el('circle', { cx: C, cy: C, r: R2 + 4, fill: 'none', stroke: 'rgba(120,200,255,0.25)', 'stroke-width': 6, filter: 'url(#glow)', class: 'forcefield' }, s);
+    // cornice esterna: anello dorato sottile con le tacche, come una meridiana
+    const rim = el('g', { class: 'rim' }, s);
+    el('circle', { cx: C, cy: C, r: R2 + 22, fill: 'none', stroke: 'rgba(216,180,90,0.16)', 'stroke-width': 1.5, 'stroke-dasharray': '2 9' }, rim);
+    el('circle', { cx: C, cy: C, r: R2 + 9, fill: 'none', stroke: 'rgba(216,180,90,0.32)', 'stroke-width': 1.5 }, rim);
+    for (let d = 0; d < 360; d += 10) {
+      const big = d % 30 === 0;
+      const [x1, y1] = pt(R2 + 9, d);
+      const [x2, y2] = pt(R2 + (big ? 24 : 16), d);
+      el('line', { x1, y1, x2, y2, stroke: 'rgba(216,180,90,0.35)', 'stroke-width': big ? 2 : 1 }, rim);
+    }
 
+    // settori piatti, toni scuri del bioma con una trama leggera (niente filtri: leggero sui portatili)
     const world = el('g', { 'clip-path': 'url(#arenaClip)' }, s);
-    terrainFilter(defs);
-    const helpers = { C, R0, R1, R2, pt, annular };
-    const terrain = el('g', { filter: 'url(#terrainFx)', class: 'terrain' }, world);
-    drawTerrain(terrain, this.zones, this.geo, helpers);
-    this.bakeTerrain(terrain, defs);
-    drawBorders(el('g', { class: 'borders' }, world), this.zones, this.geo, helpers);
+    const base = el('g', { class: 'flat' }, world);
+    for (const z of this.zones) {
+      const g = this.geo[z.id];
+      const attrs = { fill: `url(#tex-${z.biome || 'monolite'})`, stroke: '#07090d', 'stroke-width': 7 };
+      if (z.ring === 0) el('circle', { cx: C, cy: C, r: R0, ...attrs }, base);
+      else el('path', { d: g.path, ...attrs }, base);
+    }
     this.zoneEls = {};
     const overlays = el('g', { class: 'zone-overlays' }, world);
     for (const z of this.zones) {
@@ -165,55 +173,40 @@ export class ArenaMap {
       const outline = shape('zone-outline', 'none');
       this.zoneEls[z.id] = { grp, seal, outline };
     }
-    // il Monolite
+    // il Monolite: cerchio scuro con il bordo d'oro e la gemma al centro
+    el('circle', { cx: C, cy: C, r: R0 - 6, fill: 'none', stroke: '#d8b45a', 'stroke-width': 3, opacity: 0.75 }, world);
     el('circle', { cx: C, cy: C, r: 90, fill: 'url(#monoglow)', class: 'mono-glow' }, world);
-    el('polygon', { points: `${C - 16},${C + 34} ${C - 9},${C - 46} ${C},${C - 60} ${C + 9},${C - 46} ${C + 16},${C + 34}`, fill: '#14161b', stroke: '#d8b45a', 'stroke-width': 2 }, world);
-    el('line', { x1: C, y1: C - 52, x2: C, y2: C + 30, stroke: '#d8b45a', 'stroke-width': 1, opacity: 0.6 }, world);
+    el('polygon', { points: `${C},${C - 62} ${C + 22},${C - 6} ${C},${C + 50} ${C - 22},${C - 6}`, fill: '#a8893f', stroke: '#e8c977', 'stroke-width': 1.5 }, world);
+    el('polygon', { points: `${C},${C - 62} ${C + 22},${C - 6} ${C},${C - 6}`, fill: '#d9b860', opacity: 0.55 }, world);
     el('circle', { cx: C, cy: C, r: R2, fill: 'url(#dome)', 'pointer-events': 'none' }, world);
     this.nightLayer = el('circle', { cx: C, cy: C, r: R2, fill: 'url(#nightshade)', class: 'night-layer', 'pointer-events': 'none' }, world);
 
-    // etichette
+    // etichette dritte in alto in ogni settore, con la riga "si sigilla" / "sigillata" sotto
     const labels = el('g', { class: 'labels' }, s);
+    this.subLabels = {};
     for (const z of this.zones) {
-      if (z.ring === 0) continue;
+      if (z.ring === 0) continue; // al centro ci sono le pedine: il Monolite si riconosce dalla gemma
       const g = this.geo[z.id];
-      const [x, y] = g.labelAt;
+      const [x, y] = z.ring === 0 ? [C, C + 112] : [g.anchor[0], g.anchor[1] - (z.ring === 1 ? 46 : 52)];
       const t = el('text', { x, y, class: `zone-label ring${z.ring}`, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, labels);
-      t.textContent = z.name.replace(/^il /, 'Il ');
-      if (z.ring > 0) {
-        let rot = g.mid;
-        if (rot > 90 && rot < 270) rot += 180;
-        t.setAttribute('transform', `rotate(${rot} ${x} ${y})`);
+      const name = z.ring === 0 ? 'Il Monolite' : z.name.replace(/^il /i, '');
+      // i nomi lunghi vanno su due righe, spezzati allo spazio più vicino al centro
+      let lines = [name];
+      if (name.length > 12 && name.includes(' ')) {
+        const sp = [...name].map((c, i) => (c === ' ' ? i : -1)).filter((i) => i > 0);
+        const cut = sp.sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0];
+        lines = [name.slice(0, cut), name.slice(cut + 1)];
       }
+      if (lines.length === 1) t.textContent = name;
+      else {
+        t.setAttribute('y', y - 9);
+        lines.forEach((ln, i) => { const ts = el('tspan', { x, dy: i ? 18 : 0 }, t); ts.textContent = ln; });
+      }
+      const sub = el('text', { x, y: y + (lines.length > 1 ? 26 : 19), class: 'zone-sub', 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, labels);
+      this.subLabels[z.id] = sub;
     }
     this.markers = el('g', { class: 'markers' }, s);
     this.tokenLayer = el('g', { class: 'tokens' }, s);
-  }
-
-  // Il filtro del terreno (rilievo, bordi mossi, grana) è molto pesante: il browser lo ricalcola
-  // ogni volta che qualcosa si muove sopra la mappa (pedine, bagliore del Monolite, zoom), e sui
-  // portatili la pagina va a scatti. Lo calcoliamo una volta sola su un'immagine e usiamo quella.
-  bakeTerrain(terrain, defs) {
-    const SIZE = 3072; // basta anche per lo zoom sul Monolite
-    const ser = new XMLSerializer();
-    const src = `<svg xmlns="${NS}" width="${SIZE}" height="${SIZE}" viewBox="0 0 1000 1000">${ser.serializeToString(defs)}${ser.serializeToString(terrain)}</svg>`;
-    const url = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = SIZE;
-        cv.getContext('2d').drawImage(img, 0, 0, SIZE, SIZE);
-        cv.toBlob((blob) => {
-          URL.revokeObjectURL(url);
-          if (!blob || !terrain.isConnected) return;
-          const image = el('image', { href: URL.createObjectURL(blob), x: 0, y: 0, width: 1000, height: 1000, class: 'terrain', preserveAspectRatio: 'none' });
-          terrain.replaceWith(image);
-        }, 'image/png');
-      } catch { URL.revokeObjectURL(url); } // se il browser non lo permette resta il terreno vettoriale
-    };
-    img.onerror = () => URL.revokeObjectURL(url);
-    img.src = url;
   }
 
   setZones({ closed = [], closing = [], hazard = [] }) {
@@ -221,7 +214,16 @@ export class ArenaMap {
       z.grp.classList.toggle('sealed', closed.includes(id));
       z.grp.classList.toggle('closing', closing.includes(id));
       z.grp.classList.toggle('hazard', hazard.includes(id));
+      const sub = this.subLabels?.[id];
+      if (sub) {
+        sub.textContent = closed.includes(id) ? 'sigillata' : closing.includes(id) ? 'si sigilla' : '';
+        this.labelsSealed(id, closed.includes(id));
+      }
     }
+  }
+
+  labelsSealed(id, on) {
+    this.subLabels[id]?.previousSibling?.classList.toggle('sealed', on);
   }
 
   // inquadratura: tutta l'arena oppure solo il cerchio del Monolite (richiamo finale), con passaggio morbido
@@ -254,7 +256,8 @@ export class ArenaMap {
     const pos = {};
     for (const [zid, list] of Object.entries(byZone)) {
       list.sort((a, b) => a.id.localeCompare(b.id));
-      const [ax, ay] = this.geo[zid].anchor;
+      const [ax, ay0] = this.geo[zid].anchor;
+      const ay = zid === 'centro' ? ay0 : ay0 + 10;
       if (zid === 'centro' && opening) {
         list.forEach((t, i) => {
           const a = (i / list.length) * Math.PI * 2;
@@ -275,11 +278,13 @@ export class ArenaMap {
         }
         continue;
       }
-      // spirale di Fermat per distribuire le pedine senza sovrapporle
+      // file ordinate sotto il nome della zona, al massimo 4 per riga
+      const per = list.length > 8 ? 5 : 4;
       list.forEach((t, i) => {
-        const r = 24 * Math.sqrt(i);
-        const a = i * 2.39996;
-        pos[t.id] = [ax + Math.cos(a) * r, ay + Math.sin(a) * r];
+        const row = Math.floor(i / per);
+        const inRow = Math.min(per, list.length - row * per);
+        const col = i % per;
+        pos[t.id] = [ax + (col - (inRow - 1) / 2) * 40, ay - 4 + row * 40];
       });
     }
     return pos;

@@ -224,16 +224,7 @@ function renderArena(prevPhase) {
   renderHud();
   renderRoster(aliveSet);
   renderOverlay();
-  if (s.phase === 'action' || s.phase === 'clash') {
-    const cur = $('#current');
-    const msg = s.phase === 'clash' ? 'Alcuni tributi si sono trovati faccia a faccia. Le loro scelte decideranno chi resta in piedi.'
-      : s.bloodbath ? 'Ventiquattro tributi attendono sulle piattaforme. Quando il gong suonerà, ognuno farà la sua scelta.'
-      : s.step === 'move' ? 'Ognuno decide in segreto se restare o spostarsi in una zona vicina. Le posizioni si scopriranno solo nel racconto.'
-      : 'Ognuno vede chi ha accanto e sceglie: cercare risorse, riposare, attaccare qualcuno o proporre un\'alleanza.';
-    cur.className = 'current k-phase';
-    cur.dataset.text = '';
-    cur.innerHTML = `<div class="txt waiting">${msg}</div>`;
-  }
+  updateSky(s.phase === 'action' ? timerProgress() : 0, s.time === 'notte');
   if (s.phase === 'action' && prevPhase !== 'action') {
     gong();
     map.highlight([]);
@@ -249,53 +240,97 @@ function renderHud(over) {
   const day = over?.day ?? s.day;
   const time = over?.time ?? s.time;
   $('#phase-title').textContent = phaseLabel(day, time);
-  const sub = s.finalCall ? 'Richiamo finale' : (day === 1 && time === 'giorno') ? 'Il bagno di sangue' : time === 'giorno' ? 'Il sole è alto' : 'Il buio protegge e inganna';
+  const sub = player.running ? 'Cronaca in diretta' : s.phase === 'clash' ? 'Scontro in corso' : s.phase === 'action' ? (s.finalCall ? 'Richiamo finale' : 'Scelte in corso') : (day === 1 && time === 'giorno') ? 'Il bagno di sangue' : '';
   $('#phase-sub').textContent = sub;
+  document.body.classList.toggle('live', player.running || s.phase === 'clash');
   const aliveN = over?.alive ?? s.tributes.filter((t) => t.alive).length;
   $('#alive-count').textContent = aliveN;
-  let status = '';
-  if (s.phase === 'action') status = '<span class="pill">I tributi scelgono</span>';
-  else if (s.phase === 'clash') status = '<span class="pill red">Scontro</span>';
-  else if (player.running) status = '<span class="pill">Cronaca</span>';
-  $('#hud-status').innerHTML = status;
+  $('#dead-count').textContent = s.tributes.length - aliveN;
 }
+
+// arco del cielo: il sole (o la luna) avanza da sinistra a destra con il turno o con il racconto
+const ARC = { len: 0 };
+function updateSky(t, night) {
+  const path = $('#arc-path');
+  if (!path) return;
+  if (!ARC.len) ARC.len = path.getTotalLength();
+  const k = Math.min(1, Math.max(0, t || 0));
+  const p = path.getPointAtLength(ARC.len * k);
+  for (const c of [$('#arc-sun'), $('#arc-halo')]) { c.setAttribute('cx', p.x.toFixed(1)); c.setAttribute('cy', p.y.toFixed(1)); }
+  const done = $('#arc-done');
+  done.style.strokeDasharray = `${ARC.len}`;
+  done.style.strokeDashoffset = `${(ARC.len * (1 - k)).toFixed(1)}`;
+  $('#arc-from').textContent = night ? 'Tramonto' : 'Alba';
+  $('#arc-to').textContent = night ? 'Alba' : 'Tramonto';
+}
+function timerProgress() {
+  if (!state?.timerEnd) return 0;
+  const total = state.phase === 'clash' ? state.settings.clashSeconds : state.settings.actionSeconds;
+  return 1 - secondsLeft(state.timerEnd) / total;
+}
+// orologio dell'arena durante il racconto: il giorno va dalle 6 alle 18, la notte dalle 18 alle 6
+function clockAt(i, n, time) {
+  const mins = (time === 'notte' ? 18 * 60 : 6 * 60) + Math.round(((i + 0.5) / Math.max(1, n)) * 12 * 60);
+  const m = mins % (24 * 60);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+const zoneName = (id) => { const z = info?.zones.find((x) => x.id === id); return z ? z.name.replace(/^il /i, '') : ''; };
 
 function renderOverlay() {
   const s = state;
+  document.body.classList.remove('clashing');
   const ov = $('#map-overlay');
+  const cur = $('#current');
   if (s.phase === 'action') {
     const humans = s.tributes.filter((t) => t.isHuman && (t.alive || t.voting));
     const chips = humans.map((t) => `<span class="chip ${t.hasChosen ? 'done' : ''} ${t.alive ? '' : 'ghost'}" style="--c:${t.color}"><span class="d">${t.alive ? esc(t.name[0]) : '✝'}</span>${esc(t.name)}</span>`).join('');
-    const closing = s.closing.length ? `<div class="ov-sub" style="color:#ffb4a6">Al tramonto si sigilleranno: ${s.closing.map((z) => esc(info.zones.find((x) => x.id === z).name)).join(', ')}</div>` : '';
     const title = s.bloodbath ? 'Sulle piattaforme' : s.finalCall ? 'Richiamo finale' : s.step === 'move' ? 'Turno 1 · Spostamento' : 'Turno 2 · Azione';
-    ov.innerHTML = `<div class="ov-card"><div class="ov-title">${title}</div>
-      <div class="ov-sub">${humans.length ? 'Scegliete in segreto sul telefono' : 'I tributi automatici stanno decidendo'}</div>${closing}
-      ${humans.length ? `<div class="chips">${chips}</div>` : ''}</div>`;
+    const msg = s.bloodbath ? 'Ventiquattro tributi attendono sulle piattaforme. Quando il gong suonerà, ognuno farà la sua scelta.'
+      : s.step === 'move' ? 'Ognuno decide in segreto se restare o spostarsi in una zona vicina. Le posizioni si scopriranno solo nel racconto.'
+      : 'Ognuno vede chi ha accanto e sceglie: cercare risorse, riposare, attaccare qualcuno o proporre un\'alleanza.';
+    const n = humans.filter((t) => t.hasChosen).length;
+    cur.className = 'current k-wait';
+    cur.dataset.text = '';
+    const key = `${title}|${chips}`;
+    if (cur.dataset.key !== key) {
+      cur.dataset.key = key;
+      cur.innerHTML = `<div class="wait-title">${title}</div><div class="wait-sub">${humans.length ? 'Scegliete in segreto sul telefono' : 'I tributi automatici stanno decidendo'}</div>
+        <p class="wait-msg">${msg}</p>
+        ${humans.length ? `<div class="chips-head">Hanno scelto <b>${n}</b> / ${humans.length}</div><div class="chips">${chips}</div>` : ''}`;
+    }
+    ov.innerHTML = '';
   } else if (s.phase === 'clash') {
+    document.body.classList.add('clashing');
     const rows = s.clashes.filter((c) => c.human).map((c) => {
       const a = byId(c.a);
       const b = byId(c.b);
-      if (c.ally) return `<div class="clash-row ${c.done ? 'done' : ''}"><span>${renderNames(`[[${a.id}]]`, byId)}</span><span class="vs">${c.mode === 'defend' ? '🛡' : '🗡'}</span><span>${renderNames(`[[${c.ally}]]`, byId)}</span></div>`;
-      return `<div class="clash-row ${c.done ? 'done' : ''}"><span>${renderNames(`[[${a.id}]]`, byId)}</span><span class="vs">⚔</span><span>${renderNames(`[[${b.id}]]`, byId)}</span></div>`;
+      const mid = c.ally ? (c.mode === 'defend' ? '🛡' : '🗡') : '⚔';
+      const right = c.ally ? c.ally : b.id;
+      const note = c.ally ? (c.mode === 'defend' ? 'difende un alleato?' : 'aiuta un alleato?') : c.mode === 'proposal' ? 'proposta d\'alleanza' : 'attacco · risponde o fugge';
+      return `<div class="clash-row ${c.done ? 'done' : ''}"><span class="l">${renderNames(`[[${a.id}]]`, byId)}</span><span class="vs">${mid}</span><span class="r">${renderNames(`[[${right}]]`, byId)}</span>
+        <span class="note">${note}</span><span class="st">${c.done ? 'Ha deciso' : 'Sta decidendo…'}</span></div>`;
     }).join('');
-    ov.innerHTML = `<div class="ov-card"><div class="ov-title" style="color:#ffb4a6">Faccia a faccia</div>
-      <div class="ov-sub">Chi è stato attaccato decide se rispondere o scappare, chi riceve una proposta se accettarla, gli alleati se dare man forte. In segreto.</div><div class="clash-list">${rows}</div></div>`;
+    cur.className = 'current k-wait';
+    cur.dataset.key = '';
+    cur.innerHTML = '<div class="wait-title red">Faccia a faccia</div><p class="wait-msg">Chi è stato attaccato decide se rispondere o scappare, chi riceve una proposta se accettarla, gli alleati se dare man forte. In segreto.</p>';
+    ov.innerHTML = `<div class="ov-card"><div class="ov-head"><div><div class="ov-title">Scontri</div><div class="ov-sub">Rispondete sul telefono</div></div><div class="ov-timer" id="ov-timer"></div></div><div class="clash-list">${rows}</div></div>`;
   } else {
     ov.innerHTML = '';
   }
-  // evidenzia sulla mappa chi è coinvolto negli scontri
 }
 
+// schede in basso a destra: zone in chiusura e giocatori veri
 function renderRoster(aliveSet, hideKills = false) {
-  const list = [...state.tributes].sort((a, b) => a.sector - b.sector);
-  $('#roster').innerHTML = list.map((t) => {
+  const closing = player.running ? player.closingZones || [] : state.closing || [];
+  const humans = state.tributes.filter((t) => t.isHuman);
+  const zc = closing.length ? `<div class="scard warn"><div class="sc-h">${state.time === 'notte' && !player.running ? 'Sigillate all\'alba' : 'Zone in chiusura'}</div><div class="sc-big">${closing.map((z) => esc(zoneName(z))).join(' · ')}</div></div>` : '';
+  const hs = humans.length ? `<div class="scard"><div class="sc-h">Giocatori</div><div class="sc-list">${humans.map((t) => {
     const alive = aliveSet.has(t.id);
-    const hp = alive ? t.hp : 0;
-    const hpc = hp > 60 ? '#8fd18a' : hp > 30 ? '#e6c25a' : '#e2533b';
-    return `<div class="rt ${t.isHuman ? 'human' : ''} ${alive ? '' : 'dead'}" style="--hp:${hp};--hpc:${hpc};${t.isHuman ? `--c:${t.color}` : ''}" title="${esc(fullName(t))}">
-      <span class="sec">${t.sector}</span>${t.kills && !hideKills ? `<span class="kills">${t.kills}</span>` : ''}
-      <div class="av">${face(t)}</div><div class="nm">${esc(t.name)}</div></div>`;
-  }).join('');
+    return `<span class="sc-p ${alive ? '' : 'dead'}" style="--c:${t.color};--hp:${alive ? t.hp : 0}"><b>${esc(t.name)}</b>${alive ? `<i></i>${t.kills && !hideKills ? `<em>☠${t.kills}</em>` : ''}` : '<em>✝</em>'}</span>`;
+  }).join('')}</div></div>` : '';
+  const html = zc + hs;
+  const box = $('#side-cards');
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
 }
 
 // timer
@@ -308,6 +343,9 @@ setInterval(() => {
   const left = secondsLeft(state.timerEnd);
   const total = state.phase === 'action' ? state.settings.actionSeconds : state.settings.clashSeconds;
   $('#timer-text').textContent = left;
+  const ovt = $('#ov-timer');
+  if (ovt) { ovt.textContent = `0:${String(left).padStart(2, '0')}`; ovt.classList.toggle('urgent', left <= 10); }
+  if (state.phase === 'action') updateSky(timerProgress(), state.time === 'notte');
   $('#timer-bar').style.strokeDashoffset = String(327 * (1 - left / total));
   el.classList.toggle('urgent', left <= 10);
   if (left <= 5 && left > 0 && left !== tick.last) { tick.last = left; tick(); }
@@ -317,10 +355,10 @@ setInterval(() => {
 const sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); player.wake = () => { clearTimeout(t); r(); }; });
 
 // velocità della cronaca (si cambia dal pulsante in alto, viene ricordata dal browser)
-const SPEEDS = [['lenta', 1.5], ['normale', 1], ['veloce', 0.6]];
+const SPEEDS = [['lenta', 1.5, '0.7×'], ['normale', 1, '1×'], ['veloce', 0.6, '1.5×']];
 let speedIdx = 1;
 try { const v = Number(localStorage.getItem('arena-speed')); if (v >= 0 && v < SPEEDS.length) speedIdx = v; } catch { /* niente */ }
-function updateSpeedButton() { $('#btn-speed').textContent = `Cronaca: ${SPEEDS[speedIdx][0]}`; }
+function updateSpeedButton() { $('#btn-speed').textContent = SPEEDS[speedIdx][2]; $('#btn-speed').title = `Velocità della cronaca: ${SPEEDS[speedIdx][0]}`; }
 updateSpeedButton();
 $('#btn-speed').onclick = () => {
   speedIdx = (speedIdx + 1) % SPEEDS.length;
@@ -373,6 +411,7 @@ async function playNarration(n) {
   player.nTime = n.time;
   updateMood();
   document.body.dataset.phase = 'narration';
+  document.body.classList.remove('clashing');
   document.body.classList.toggle('night', n.time === 'notte');
   map.setNight(n.time === 'notte');
   map.focusMonolith(!!state.finalCall);
@@ -385,7 +424,10 @@ async function playNarration(n) {
   const sealed = new Set(state.closed);
   // all'inizio del racconto le zone appena chiuse non sono ancora sigillate
   n.events.forEach((e) => { if (e.kind === 'zone') (e.zones || []).forEach((z) => sealed.delete(z)); });
-  map.setZones({ closed: [...sealed], closing: n.events.filter((e) => e.kind === 'zone').flatMap((e) => e.zones || []) });
+  player.closingZones = n.events.filter((e) => e.kind === 'zone').flatMap((e) => e.zones || []);
+  map.setZones({ closed: [...sealed], closing: player.closingZones });
+  player.nEvents = n.events.length;
+  updateSky(0, n.time === 'notte');
   const draw = () => {
     map.render(state.tributes, { zoneOf: (t) => player.zones[t.id] || t.zone, aliveSet: player.alive, opening: player.opening });
     renderRoster(player.alive, true);
@@ -401,6 +443,7 @@ async function playNarration(n) {
     const nx = n.events[i + 1];
     if (nx && !player.skip && nx.kind !== 'memorial') narrator.prefetch(spoken(nx.text, byId), { rate: SPEECH_RATE[speedIdx] });
     if (player.skip) {
+      player.idx = i;
       applyEvent(e, sealed, true);
       continue;
     }
@@ -412,9 +455,11 @@ async function playNarration(n) {
       await showBrutalCam(e.cam);
       continue;
     }
+    player.idx = i;
     applyEvent(e, sealed, false);
     draw();
     showEvent(e);
+    updateSky((i + 1) / n.events.length, n.time === 'notte');
     if (e.kind === 'winner') { player.winner = true; updateMood(); }
     if (e.kind === 'suspense') { player.suspense = true; updateMood(); document.body.classList.add('suspense'); await sleep(900); }
     await narrate(e);
@@ -455,6 +500,7 @@ function applyEvent(e, sealed, silent) {
   Object.assign(player.zones, e.moves || {});
   if (e.kind === 'zone') {
     (e.zones || []).forEach((z) => sealed.add(z));
+    player.closingZones = (player.closingZones || []).filter((z) => !sealed.has(z));
     map.setZones({ closed: [...sealed], closing: [] });
   }
   if (e.kind === 'hazard' && e.zones && !silent) map.setZones({ closed: [...sealed], closing: [], hazard: e.zones });
@@ -466,27 +512,36 @@ function applyEvent(e, sealed, silent) {
   if (silent) showFeed(e);
 }
 
+const KIND_EMOJI = { death: '☠', fight: '⚔', ally: '🤝', loot: '🎒', move: '👣', hazard: '⚡', zone: '⛔', sponsor: '🎁', brutal: '🩸', suspense: '⏳', memorial: '🔔' };
+function eventZone(e) {
+  if (e.zones?.length) return zoneName(e.zones[0]);
+  const id = (e.ids || [])[0];
+  return id ? zoneName(player.zones[id] || byId(id)?.zone) : '';
+}
 function showEvent(e) {
   const cur = $('#current');
-  if (cur.dataset.text) showFeed(JSON.parse(cur.dataset.ev));
   cur.className = `current k-${e.kind}`;
   cur.dataset.text = '1';
-  cur.dataset.ev = JSON.stringify(e);
-  const icon = KIND_ICON[e.kind] ? `<span class="icon">${KIND_ICON[e.kind]}</span>` : '';
-  const people = (e.ids || []).map(byId).filter((t) => t && t.isHuman);
-  const faces = people.length && e.kind !== 'memorial'
-    ? `<div class="faces">${people.slice(0, 4).map((t) => face(t, `big ${(e.deaths || []).includes(t.id) ? 'fallen-face' : ''}`)).join('')}</div>` : '';
-  cur.classList.toggle('with-faces', !!faces);
-  cur.innerHTML = `${faces}<div class="cbody">${icon}<div class="txt">${renderNames(e.text, byId)}</div></div>`;
+  cur.dataset.key = '';
+  const people = (e.ids || []).map(byId).filter(Boolean).sort((a, b) => (b.isHuman ? 1 : 0) - (a.isHuman ? 1 : 0)); // prima i giocatori veri
+  const showFaces = people.length && !['memorial', 'phase', 'winner'].includes(e.kind) && people.some((t) => t.isHuman);
+  const faces = showFaces
+    ? `<div class="faces">${people.slice(0, 3).map((t) => face(t, `big ${(e.deaths || []).includes(t.id) ? 'fallen-face' : ''}`)).join('')}${KIND_EMOJI[e.kind] ? `<span class="kemoji">${KIND_EMOJI[e.kind]}</span>` : ''}</div>` : '';
+  const zone = eventZone(e);
+  const label = KIND_ICON[e.kind];
+  const tag = label || zone ? `<div class="etag"><span class="k">${esc(label || 'Cronaca')}</span>${zone ? `<b>${esc(zone)}</b>` : ''}<span class="t">${clockAt(player.idx || 0, player.nEvents || 1, player.nTime)}</span></div>` : '';
+  const long = e.text.length > 150;
+  cur.innerHTML = `${faces}<div class="txt ${long ? 'long' : ''}">${renderNames(e.text, byId)}</div>${tag}`;
+  showFeed(e);
 }
 
 function showFeed(e) {
   const feed = $('#feed');
   const div = document.createElement('div');
-  div.className = `item ${e.kind === 'death' ? 'death' : ''} ${e.important ? 'imp' : ''}`;
-  div.innerHTML = renderNames(e.text, byId);
-  feed.prepend(div);
-  while (feed.children.length > 30) feed.lastChild.remove();
+  div.className = `item ${e.deaths?.length ? 'death' : ''} ${e.important ? 'imp' : ''}`;
+  div.innerHTML = `<span class="t">${clockAt(player.idx || 0, player.nEvents || 1, player.nTime)}</span><span class="tx">${renderNames(e.text, byId)}</span><span class="dia">◆</span>`;
+  feed.append(div);
+  while (feed.children.length > 12) feed.firstChild.remove();
 }
 
 // kill cam: un caduto alla volta, con l'animazione della sua fine
@@ -505,11 +560,11 @@ async function showKillcam(n) {
     const killer = d.cause?.killer ? byId(d.cause.killer) : null;
     const anim = animFor(d.cause);
     const sec = info.sectors.find((x) => x.id === t.sector);
-    box.innerHTML = `<div class="kc-count">${i + 1} / ${deaths.length}</div>
+    box.innerHTML = `<div class="kc-count"><b>Kill cam</b> ${i + 1} / ${deaths.length}</div><div class="kc-skip">Premi » per saltare</div>
       <div class="kc-card kc-${anim} ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">
         <div class="kc-stage">${face(t, 'kc-face')}${animLayer(anim)}<div class="kc-x"></div></div>
         <div class="kc-name">${esc(fullName(t))}</div>
-        <div class="kc-sector">Settore ${t.sector} · ${esc(sec?.name || '')}</div>
+        <div class="kc-sector">Settore ${t.sector} · ${esc(sec?.name || '')} · ${phaseLabel(n.day, n.time)}</div>
         <div class="kc-cause">${causeText(d.cause, killer ? esc(`${fullName(killer)}`) : null)}</div>
       </div>`;
     setTimeout(() => { if (box.classList.contains('show')) boom(); }, 1100);
@@ -685,10 +740,10 @@ function renderEnded() {
   if (!w) return;
   const sec = info.sectors.find((s) => s.id === w.sector);
   $('#winner').style.cssText = w.isHuman ? `--c:${w.color}` : '';
-  $('#winner').innerHTML = `${w.isHuman ? face(w, 'wface') : ''}<div class="crown">Vincitore dei Giochi</div><div class="wname">${esc(fullName(w))}</div>
-    <div class="wsub">Settore ${w.sector} · ${esc(sec?.name || '')} · ${w.kills} ${w.kills === 1 ? 'eliminazione' : 'eliminazioni'}</div>`;
+  $('#winner').innerHTML = `<div class="crown">Vince i Giochi dei Ventiquattro</div>${face(w, 'wface')}<div class="wname">${esc(fullName(w))}</div>
+    <div class="wsub">Settore ${w.sector} · ${esc(sec?.name || '')} · ${w.kills} ${w.kills === 1 ? 'eliminazione' : 'eliminazioni'} · ${state.day} giorni nell'arena</div>`;
   const ranked = [...state.tributes].sort((a, b) => (b.alive ? 1e9 : b.deathOrder) - (a.alive ? 1e9 : a.deathOrder));
   $('#ranking').innerHTML = ranked.map((t, i) => `<div class="rank ${t.isHuman ? 'human' : ''}" style="${t.isHuman ? `--c:${t.color}` : ''}">
-    <b>${i + 1}</b><span class="n">${esc(fullName(t))}</span><span class="k">${t.kills ? `${t.kills} ⚔` : ''}</span></div>`).join('');
+    <b>${i + 1}</b>${face(t, 'rd')}<span class="n">${esc(fullName(t))}</span><span class="k">${t.kills ? `×${t.kills}` : ''}</span></div>`).join('');
 }
 $('#new-game').onclick = () => { player.id = null; send('host:new-game'); };

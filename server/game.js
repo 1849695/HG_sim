@@ -1668,7 +1668,10 @@ export class Game {
           events: N.HAZARD_KEYS.map((k) => ({ key: k, title: N.HAZARDS[k].title, kind: N.HAZARDS[k].kind })),
         }
         : null,
-      recap: this.recap && this.phase === 'narration' ? { ready: this.recap.ready.has(id) } : null,
+      recap: this.recap && this.phase === 'narration' ? (() => { // a resoconto aperto ogni morte è già nota
+        const st = this.recapStatus();
+        return { ready: this.recap.ready.has(id), alive: this.alive().length, fallen: this.narration.events.reduce((n, e) => n + (e.deaths?.length || 0), 0), readyN: st.ready.length, total: st.ready.length + st.waiting.length };
+      })() : null,
       winner: this.winnerId ? (() => { const w = this.byId(this.winnerId); return { id: w.id, name: `${fullName(w)}`, sector: w.sector }; })() : null,
       placement: !t.alive && !hidden && t.deathOrder ? TOTAL_TRIBUTES - t.deathOrder + 1 : null,
       killedBy: !t.alive && !hidden ? this.killerOf(t) : null,
